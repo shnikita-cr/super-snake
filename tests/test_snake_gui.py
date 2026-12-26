@@ -166,3 +166,17 @@ def test_obstacles_spawn_away_from_start_and_kill(qapp, tmp_path, monkeypatch):
 
 def test_no_obstacles_by_default(game):
     assert game.obstacles == set()
+
+
+def test_theme_selects_palette(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui._save_settings({"theme": "Nord"})
+    game = Game()
+    game.timer.stop()
+    assert game.settings["theme"] == "Nord"
+    game.close()
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
+    game = Game()
+    game.timer.stop()
+    assert "theme" not in game.settings
+    game.close()

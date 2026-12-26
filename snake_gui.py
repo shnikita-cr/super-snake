@@ -22,6 +22,14 @@ MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
 DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
 OBSTACLE_COUNT = 10
+THEMES = {
+    "Mocha": {"bg": "#1e1e2e", "food": "#f38ba8", "head": "#89b4fa",
+              "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4"},
+    "Latte": {"bg": "#eff1f5", "food": "#d20f39", "head": "#1e66f5",
+              "body": "#40a02b", "obstacle": "#8c8fa1", "text": "#4c4f69"},
+    "Nord": {"bg": "#2e3440", "food": "#bf616a", "head": "#88c0d0",
+             "body": "#a3be8c", "obstacle": "#4c566a", "text": "#eceff4"},
+}
 HIGHSCORE_FILE = "highscore.json"
 SETTINGS_FILE = "settings.json"
 
@@ -129,27 +137,32 @@ class Game(QWidget):
                 pass
 
     def paintEvent(self, _):
+        theme = THEMES.get(self.settings.get("theme"), THEMES["Mocha"])
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#1e1e2e"))
-        p.setBrush(QColor("#585b70"))
+        p.fillRect(self.rect(), QColor(theme["bg"]))
+        p.setBrush(QColor(theme["obstacle"]))
         for x, y in self.obstacles:
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
         fx, fy = self.food
-        p.setBrush(QColor("#f38ba8"))
+        p.setBrush(QColor(theme["food"]))
         p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)
-        p.setBrush(QColor("#a6e3a1"))
+        p.setBrush(QColor(theme["head"]))
         for i, (x, y) in enumerate(self.snake):
-            p.setBrush(QColor("#89b4fa") if i == 0 else QColor("#94e2d5"))
+            if i == 0:
+                p.setBrush(QColor(theme["head"]))
+            else:
+                p.setBrush(QColor(theme["body"]))
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
-        p.setPen(QColor("#cdd6f4"))
+        p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
         p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
         if self.dead:
-            self._center_text(p, "Game over. Space: restart")
+            self._center_text(p, "Game over. Space: restart", theme["text"])
         elif self.paused:
-            self._center_text(p, "Paused")
+            self._center_text(p, "Paused", theme["text"])
 
-    def _center_text(self, p, text):
+    def _center_text(self, p, text, color):
+        p.setPen(QColor(color))
         p.setFont(QFont("Menlo", 18, QFont.Weight.Bold))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, text)
 

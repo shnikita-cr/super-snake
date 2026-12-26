@@ -1,0 +1,15 @@
+[project]
+name = "snake"
+version = "0.1.0"
+description = "Snake games: terminal (curses) and PyQt6 GUI editions"
+requires-python = ">=3.12"
+dependencies = ["pyqt6>=6.12", "setuptools-scm>=9"]
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.uv]
+package = false
+
+[tool.setuptools_scm]
+fallback_version = "0.1.0"

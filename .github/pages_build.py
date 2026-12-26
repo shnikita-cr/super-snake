@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import re
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -132,6 +133,31 @@ def render(markdown_text: str) -> str:
             continue
         i += 1
     return "\n".join(out)
+
+
+def game_page() -> str:
+    """Build the game page from the pygbag template.
+
+    The template includes a broken BrowserFS URL that prevents the game
+    from starting.  Remove the script, fix the page background colors,
+    and hide the xterm measuring div that causes horizontal scrolling.
+    """
+    resp = urllib.request.urlopen("https://pygame-web.github.io/cdn/0.9.3/default.tmpl")
+    text = resp.read().decode("utf-8")
+    text = text.replace(
+        '<script src="{{cookiecutter.cdn}}/browserfs.min.js"></script>\n', ""
+    )
+    text = text.replace("background-color:powderblue;", "background-color:#1e1e2e;")
+    text = text.replace(
+        'platform.document.body.style.background = "#7f7f7f"',
+        'platform.document.body.style.background = "#1e1e2e"'
+    )
+    # Hide the xterm measuring div that extends 50000px and causes horizontal scroll
+    text = text.replace(
+        '</head>',
+        '<style>.xterm-rows > div:nth-child(1) { display: none !important; }</style>\n</head>'
+    )
+    return text
 
 
 def main() -> None:

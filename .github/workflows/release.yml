@@ -103,6 +103,8 @@ jobs:
           mkdir -p web
           uv run --frozen --group web python -c "import shutil, pathlib; shutil.copyfile(pathlib.Path('src/snake/web.py'), pathlib.Path('web/main.py'))"
           uv run --frozen --group web python -m pygbag --build --PYBUILD 3.12 --cdn https://pygame-web.github.io/cdn/0.9.3/ web/
+      - name: Fix web build
+        run: uv run python -c "from pathlib import Path; import sys; sys.path.insert(0, '.github'); from pages_build import game_page; Path('web/build/web/index.html').write_text(game_page())"
       - name: Archive web build
         run: |
           cd web/build/web && tar -czf ../../../snake-web.tar.gz .

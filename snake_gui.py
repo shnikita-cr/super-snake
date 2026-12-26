@@ -12,6 +12,8 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtWidgets import QApplication, QWidget
 
+from version import __version__
+
 CELL = 20
 COLS, ROWS = 30, 20
 W, H = COLS * CELL, ROWS * CELL
@@ -32,7 +34,7 @@ class Game(QWidget):
     def __init__(self):
         super().__init__()
         self.best = _load_best()
-        self.setWindowTitle("Snake")
+        self.setWindowTitle(f"Snake {__version__}")
         self.setFixedSize(W, H)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)

@@ -14,8 +14,8 @@ from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtMultimedia import QSoundEffect
 from PyQt6.QtWidgets import QApplication, QWidget
 
-from engine_core import Engine
-from engine_data import (
+from .engine_core import Engine
+from .engine_data import (
     CELL,
     COLS,
     FIELDS,
@@ -26,8 +26,8 @@ from engine_data import (
     STEP_MS,
     THEMES,
 )
-from engine_store import load_best, load_settings, save_best, save_settings
-from version import __version__
+from .engine_store import load_best, load_settings, save_best, save_settings
+from .version import __version__
 
 KEY_DIRS = {
     Qt.Key.Key_Up: (0, -1), Qt.Key.Key_W: (0, -1),

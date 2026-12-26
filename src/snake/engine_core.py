@@ -7,7 +7,7 @@ reads the state and draws it.
 """
 import random
 
-from engine_data import (
+from .engine_data import (
     BONUS_FOOD_CHANCE,
     BONUS_FOOD_POINTS,
     BONUS_FOOD_TICKS,

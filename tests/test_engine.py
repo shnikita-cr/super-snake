@@ -1,6 +1,6 @@
 """Tests for the game engine: the shared rules behind both editions."""
-import engine_data
-from engine_core import Engine
+from snake import engine_data
+from snake.engine_core import Engine
 
 
 def test_reset_sets_three_segment_snake():

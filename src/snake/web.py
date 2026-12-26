@@ -11,8 +11,8 @@ import sys
 
 import pygame
 
-from engine_core import Engine
-from engine_data import (
+from .engine_core import Engine
+from .engine_data import (
     CELL,
     OPTIONS,
     THEMES,

@@ -3,8 +3,8 @@ import pytest
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtWidgets import QApplication
 
-import snake_gui
-from engine_data import (
+from snake import snake_gui
+from snake.engine_data import (
     BONUS_FOOD_POINTS,
     BONUS_FOOD_TICKS,
     CELL,
@@ -16,7 +16,7 @@ from engine_data import (
     STEP_MS,
     STEP_MS_DECREMENT,
 )
-from snake_gui import Game
+from snake.snake_gui import Game
 
 
 @pytest.fixture(autouse=True)
@@ -153,7 +153,7 @@ def test_restart_after_death(game):
 
 
 def test_title_shows_version(game):
-    from version import __version__
+    from snake.version import __version__
     assert game.windowTitle() == f"Snake {__version__}"
 
 

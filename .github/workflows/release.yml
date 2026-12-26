@@ -8,7 +8,82 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Compute next version
+        id: version
+        run: |
+          last=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          echo "Last tag: $last"
+          if [[ "$last" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major=${BASH_REMATCH[1]}
+            minor=${BASH_REMATCH[2]}
+            patch=${BASH_REMATCH[3]}
+            next="v${major}.${minor}.$((patch+1))"
+          else
+            next="v0.0.1"
+          fi
+          echo "Next version: $next"
+          echo "value=${next#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+
+  build-desktop:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: snake-linux
+          - os: windows-latest
+            artifact: snake-windows
+          - os: macos-latest
+            artifact: snake-macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Qt runtime libraries (Ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libglib2.0-0 libxkbcommon-x11-0 libdbus-1-3 \
+            libfreetype6 libfontconfig1 libva2 libpulse0 libbrotli1
+      - name: Install dependencies
+        run: uv sync --frozen --group build
+      - name: Build desktop binary
+        run: |
+          uv run --frozen --group build pyinstaller \
+            --onefile \
+            --windowed \
+            --name snake \
+            --add-data "src/snake:snake" \
+            src/snake/snake_gui.py
+      - name: Archive binary
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            cd dist && zip -r ../${{ matrix.artifact }}.zip snake.exe
+          else
+            cd dist && tar -czf ../${{ matrix.artifact }}.tar.gz snake
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.*
+
+  build-web:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -18,11 +93,39 @@ jobs:
         with:
           enable-cache: true
       - name: Install dependencies
-        run: uv sync --frozen --no-install-project
-      - name: Get version
-        id: version
-        run: echo "value=$(uv run --frozen python -c 'from setuptools_scm import get_version; print(get_version())')" >> "$GITHUB_OUTPUT"
+        run: uv sync --frozen --group web --no-install-project
+      - name: Build web game
+        run: |
+          mkdir -p web
+          uv run --frozen --group web python -c "import shutil, pathlib; shutil.copyfile(pathlib.Path('src/snake/web.py'), pathlib.Path('web/main.py'))"
+          uv run --frozen --group web python -m pygbag --build --PYBUILD 3.12 --cdn https://pygame-web.github.io/cdn/0.9.3/ web/
+      - name: Archive web build
+        run: |
+          cd web/build/web && tar -czf ../../../snake-web.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snake-web
+          path: snake-web.tar.gz
+
+  release:
+    needs: [version, build-desktop, build-web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ steps.version.outputs.value }}" --target "${{ github.sha }}" --generate-notes
+        run: |
+          gh release create "v${{ needs.version.outputs.version }}" \
+            --target "${{ github.sha }}" \
+            --generate-notes \
+            --title "Release v${{ needs.version.outputs.version }}"
+      - name: Upload artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v${{ needs.version.outputs.version }}" \
+            artifacts/*/* \
+            --clobber

@@ -59,11 +59,15 @@ class Menu:
     def value(self, name):
         if name == "Obstacles":
             return "On" if self.game.settings["obstacles"] else "Off"
+        if name == "View":
+            return "3D" if self.game.settings["view_3d"] else "2D"
         return self.game.settings[name.lower()]
 
     def set_value(self, name, value):
         if name == "Obstacles":
             self.game.settings["obstacles"] = value == "On"
+        elif name == "View":
+            self.game.settings["view_3d"] = value == "3D"
         else:
             self.game.settings[name.lower()] = value
 

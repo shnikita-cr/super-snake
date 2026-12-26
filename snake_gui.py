@@ -21,6 +21,7 @@ STEP_MS = 100
 MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
 DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
+OBSTACLE_COUNT = 10
 HIGHSCORE_FILE = "highscore.json"
 SETTINGS_FILE = "settings.json"
 
@@ -57,12 +58,25 @@ class Game(QWidget):
         self.paused = False
         self.dead = False
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
+        self.obstacles = self._spawn_obstacles()
         self.food = self._spawn_food()
         self.timer.start(self.step_ms)
 
-    def _spawn_food(self):
+    def _spawn_obstacles(self):
+        """Scatter static blocks away from the snake's starting area."""
+        if not self.settings.get("obstacles"):
+            return set()
+        safe = {(x, y)
+                for x in range(self.cols // 2 - 4, self.cols // 2 + 4)
+                for y in range(self.rows // 2 - 2, self.rows // 2 + 3)}
         free = [(x, y) for x in range(self.cols) for y in range(self.rows)
-                if (x, y) not in self.snake]
+                if (x, y) not in safe]
+        return set(random.sample(free, min(OBSTACLE_COUNT, len(free))))
+
+    def _spawn_food(self):
+        taken = set(self.snake) | self.obstacles
+        free = [(x, y) for x in range(self.cols) for y in range(self.rows)
+                if (x, y) not in taken]
         return random.choice(free)
 
     def keyPressEvent(self, event):
@@ -89,7 +103,7 @@ class Game(QWidget):
         hx, hy = self.snake[0]
         head = ((hx + self.direction[0]) % self.cols,
                 (hy + self.direction[1]) % self.rows)
-        if head in self.snake:
+        if head in self.snake or head in self.obstacles:
             self.dead = True
             self._save_best()
             self.update()
@@ -117,6 +131,9 @@ class Game(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor("#1e1e2e"))
+        p.setBrush(QColor("#585b70"))
+        for x, y in self.obstacles:
+            p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
         fx, fy = self.food
         p.setBrush(QColor("#f38ba8"))
         p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)

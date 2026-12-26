@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cd dist && zip -r ../${{ matrix.artifact }}.zip snake.exe
+            cd dist && powershell Compress-Archive -Path snake.exe -DestinationPath ../${{ matrix.artifact }}.zip
           else
             cd dist && tar -czf ../${{ matrix.artifact }}.tar.gz snake
           fi

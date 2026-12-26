@@ -11,6 +11,7 @@ from snake_gui import COLS, Game
 def isolated_files(tmp_path, monkeypatch):
     """Keep game files out of the repository during tests."""
     monkeypatch.setattr(snake_gui, "HIGHSCORE_FILE", str(tmp_path / "highscore.json"))
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
 
 
 class FakeKeyEvent:
@@ -101,3 +102,14 @@ def test_restart_after_death(game):
 def test_title_shows_version(game):
     from version import __version__
     assert game.windowTitle() == f"Snake {__version__}"
+
+
+def test_settings_roundtrip(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(path))
+    snake_gui._save_settings({"difficulty": "Fast"})
+    assert snake_gui._load_settings() == {"difficulty": "Fast"}
+    path.write_text("[1, 2]")
+    assert snake_gui._load_settings() == {}
+    path.write_text("not json")
+    assert snake_gui._load_settings() == {}

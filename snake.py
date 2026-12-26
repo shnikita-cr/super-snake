@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Змейка на curses: управление стрелками или WASD, q — выход."""
+"""Terminal snake game: arrow keys or WASD to steer, q to quit."""
 import curses
 import random
 
@@ -12,13 +12,17 @@ KEY_DIRS = {
 
 
 def run(stdscr):
+    """Run the game loop until the snake dies or the player quits.
+
+    The snake list starts at the head so index 0 always reads as the head.
+    """
     curses.curs_set(0)
     stdscr.nodelay(True)
     h, w = stdscr.getmaxyx()
     if h < 10 or w < 20:
-        raise SystemExit("Терминал слишком мал")
+        raise SystemExit("Terminal too small")
 
-    snake = [(h // 2, w // 2 - i) for i in range(3)]  # голова первой
+    snake = [(h // 2, w // 2 - i) for i in range(3)]
     direction = (0, 1)
     food = _spawn_food(snake, h, w)
     score = 0
@@ -46,7 +50,7 @@ def run(stdscr):
         stdscr.addch(*food, '*')
         for y, x in snake:
             stdscr.addch(y, x, '#')
-        stdscr.addstr(0, 0, f"Счёт: {score}")
+        stdscr.addstr(0, 0, f"Score: {score}")
         stdscr.refresh()
         curses.napms(100)
 
@@ -61,6 +65,6 @@ def _spawn_food(snake, h, w):
 if __name__ == "__main__":
     try:
         result = curses.wrapper(run)
-        print(f"Игра окончена. Счёт: {result}")
+        print(f"Game over. Score: {result}")
     except KeyboardInterrupt:
         pass

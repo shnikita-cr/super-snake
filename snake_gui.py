@@ -4,6 +4,7 @@
 The field is infinite: the snake reappears on the opposite edge when it
 leaves one side.
 """
+import json
 import random
 import sys
 
@@ -15,6 +16,9 @@ CELL = 20
 COLS, ROWS = 30, 20
 W, H = COLS * CELL, ROWS * CELL
 STEP_MS = 100
+MIN_STEP_MS = 40
+STEP_MS_DECREMENT = 5
+HIGHSCORE_FILE = "highscore.json"
 
 KEY_DIRS = {
     Qt.Key.Key_Up: (0, -1), Qt.Key.Key_W: (0, -1),
@@ -27,6 +31,7 @@ KEY_DIRS = {
 class Game(QWidget):
     def __init__(self):
         super().__init__()
+        self.best = _load_best()
         self.setWindowTitle("Snake")
         self.setFixedSize(W, H)
         self.timer = QTimer(self)
@@ -46,6 +51,7 @@ class Game(QWidget):
         self.paused = False
         self.dead = False
         self.food = self._spawn_food()
+        self.timer.start(STEP_MS)
 
     def _spawn_food(self):
         free = [(x, y) for x in range(COLS) for y in range(ROWS)
@@ -77,15 +83,28 @@ class Game(QWidget):
         head = ((hx + self.direction[0]) % COLS, (hy + self.direction[1]) % ROWS)
         if head in self.snake:
             self.dead = True
+            self._save_best()
             self.update()
             return
         self.snake.insert(0, head)
         if head == self.food:
             self.score += 1
             self.food = self._spawn_food()
+            self.timer.start(max(MIN_STEP_MS,
+                                 STEP_MS - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
         self.update()
+
+    def _save_best(self):
+        """Persist a beaten highscore."""
+        if self.score > self.best:
+            self.best = self.score
+            try:
+                with open(HIGHSCORE_FILE, "w") as f:
+                    json.dump({"best": self.best}, f)
+            except OSError:
+                pass
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -99,7 +118,7 @@ class Game(QWidget):
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
         p.setPen(QColor("#cdd6f4"))
         p.setFont(QFont("Menlo", 12))
-        p.drawText(8, 18, f"Score: {self.score}")
+        p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
         if self.dead:
             self._center_text(p, "Game over. Space: restart")
         elif self.paused:
@@ -115,6 +134,15 @@ class Game(QWidget):
             self._reset()
         else:
             super().keyReleaseEvent(event)
+
+
+def _load_best():
+    """Read the stored highscore, treating a missing or corrupt file as 0."""
+    try:
+        with open(HIGHSCORE_FILE) as f:
+            return int(json.load(f)["best"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
 
 
 if __name__ == "__main__":

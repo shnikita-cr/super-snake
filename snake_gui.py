@@ -20,6 +20,7 @@ W, H = COLS * CELL, ROWS * CELL
 STEP_MS = 100
 MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
+DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
 HIGHSCORE_FILE = "highscore.json"
 SETTINGS_FILE = "settings.json"
 
@@ -54,8 +55,9 @@ class Game(QWidget):
         self.score = 0
         self.paused = False
         self.dead = False
+        self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
         self.food = self._spawn_food()
-        self.timer.start(STEP_MS)
+        self.timer.start(self.step_ms)
 
     def _spawn_food(self):
         free = [(x, y) for x in range(COLS) for y in range(ROWS)
@@ -95,7 +97,7 @@ class Game(QWidget):
             self.score += 1
             self.food = self._spawn_food()
             self.timer.start(max(MIN_STEP_MS,
-                                 STEP_MS - self.score * STEP_MS_DECREMENT))
+                                 self.step_ms - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
         self.update()

@@ -113,3 +113,17 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     assert snake_gui._load_settings() == {}
     path.write_text("not json")
     assert snake_gui._load_settings() == {}
+
+
+def test_difficulty_sets_step_interval(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui._save_settings({"difficulty": "Fast"})
+    game = Game()
+    game.timer.stop()
+    assert game.step_ms == snake_gui.DIFFICULTIES["Fast"]
+    game.close()
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
+    game = Game()
+    game.timer.stop()
+    assert game.step_ms == snake_gui.STEP_MS
+    game.close()

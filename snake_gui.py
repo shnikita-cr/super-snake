@@ -22,13 +22,19 @@ MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
 DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
 OBSTACLE_COUNT = 10
+BONUS_FOOD_CHANCE = 0.25
+BONUS_FOOD_TICKS = 40
+BONUS_FOOD_POINTS = 5
 THEMES = {
     "Mocha": {"bg": "#1e1e2e", "food": "#f38ba8", "head": "#89b4fa",
-              "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4"},
+              "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4",
+              "bonus": "#fab387"},
     "Latte": {"bg": "#eff1f5", "food": "#d20f39", "head": "#1e66f5",
-              "body": "#40a02b", "obstacle": "#8c8fa1", "text": "#4c4f69"},
+              "body": "#40a02b", "obstacle": "#8c8fa1", "text": "#4c4f69",
+              "bonus": "#fe640b"},
     "Nord": {"bg": "#2e3440", "food": "#bf616a", "head": "#88c0d0",
-             "body": "#a3be8c", "obstacle": "#4c566a", "text": "#eceff4"},
+             "body": "#a3be8c", "obstacle": "#4c566a", "text": "#eceff4",
+             "bonus": "#d08770"},
 }
 HIGHSCORE_FILE = "highscore.json"
 SETTINGS_FILE = "settings.json"
@@ -76,6 +82,8 @@ class Game(QWidget):
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
         self.obstacles = self._spawn_obstacles()
         self.food = self._spawn_food()
+        self.bonus = None
+        self.bonus_ticks = 0
         self.timer.start(self.step_ms)
 
     def _spawn_obstacles(self):
@@ -94,6 +102,14 @@ class Game(QWidget):
         free = [(x, y) for x in range(self.cols) for y in range(self.rows)
                 if (x, y) not in taken]
         return random.choice(free)
+
+    def _spawn_bonus(self):
+        """Place a bonus on a free cell; returns None when none is left."""
+        taken = set(self.snake) | self.obstacles | {self.food, self.bonus}
+        taken.discard(None)
+        free = [(x, y) for x in range(self.cols) for y in range(self.rows)
+                if (x, y) not in taken]
+        return random.choice(free) if free else None
 
     def _apply_field(self):
         """Apply the selected field size to the board and the window."""
@@ -172,13 +188,30 @@ class Game(QWidget):
             self.update()
             return
         self.snake.insert(0, head)
+        ate = False
         if head == self.food:
+            ate = True
             self.score += 1
             self.food = self._spawn_food()
+            if random.random() < BONUS_FOOD_CHANCE:
+                self.bonus = self._spawn_bonus()
+                self.bonus_ticks = BONUS_FOOD_TICKS
+        elif self.bonus is not None and head == self.bonus:
+            self.score += BONUS_FOOD_POINTS
+            self.bonus = None
+            self.bonus_ticks = 0
+            self.snake.append(self.snake[-1])
+            self.snake.append(self.snake[-1])
+            ate = True
+        if ate:
             self.timer.start(max(MIN_STEP_MS,
                                  self.step_ms - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
+        if self.bonus is not None:
+            self.bonus_ticks -= 1
+            if self.bonus_ticks == 0:
+                self.bonus = None
         self.update()
 
     def _save_best(self):
@@ -204,6 +237,10 @@ class Game(QWidget):
         fx, fy = self.food
         p.setBrush(QColor(theme["food"]))
         p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)
+        if self.bonus is not None and (self.bonus_ticks // 5) % 2 == 0:
+            bx, by = self.bonus
+            p.setBrush(QColor(theme["bonus"]))
+            p.drawRect(bx * CELL + 1, by * CELL + 1, CELL - 2, CELL - 2)
         p.setBrush(QColor(theme["head"]))
         for i, (x, y) in enumerate(self.snake):
             if i == 0:

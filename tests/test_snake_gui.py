@@ -217,3 +217,37 @@ def test_death_returns_to_menu(qapp, tmp_path, monkeypatch):
     assert game.state == "ready"
     assert game.score == 0
     game.close()
+
+
+def test_eating_bonus_adds_points_and_grows(game, monkeypatch):
+    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
+    head = game.snake[0]
+    game.bonus = (head[0] + 1, head[1])
+    game.bonus_ticks = snake_gui.BONUS_FOOD_TICKS
+    game.food = (head[0] + 2, head[1])
+    before = len(game.snake)
+    game._tick()
+    assert game.score == snake_gui.BONUS_FOOD_POINTS
+    assert game.bonus is None
+    assert game.bonus_ticks == 0
+    assert len(game.snake) == before + 3
+
+
+def test_bonus_expires_after_ticks(game, monkeypatch):
+    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
+    game.bonus = (game.snake[0][0] + 5, game.snake[0][1])
+    game.bonus_ticks = snake_gui.BONUS_FOOD_TICKS
+    for _ in range(snake_gui.BONUS_FOOD_TICKS):
+        game.food = (0, 0)
+        game._tick()
+    assert game.bonus is None
+    assert game.bonus_ticks == 0
+
+
+def test_no_bonus_when_chance_zero(game, monkeypatch):
+    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
+    head = game.snake[0]
+    game.food = (head[0] + 1, head[1])
+    game._tick()
+    assert game.bonus is None
+    assert game.bonus_ticks == 0

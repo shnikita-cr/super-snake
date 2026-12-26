@@ -73,6 +73,32 @@ def test_eating_food_grows_score_and_respawns(game):
     assert game.food not in game.snake
 
 
+def test_eating_food_triggers_eat_sound(game, monkeypatch):
+    calls = []
+    monkeypatch.setattr(game.eat_sound, "play", lambda: calls.append(1))
+    head = game.snake[0]
+    game.food = (head[0] + 1, head[1])
+    game._tick()
+    assert calls == [1]
+
+
+def test_mute_prevents_sound_playback(game, monkeypatch):
+    calls = []
+    monkeypatch.setattr(game.eat_sound, "play", lambda: calls.append(1))
+    game.settings["muted"] = True
+    head = game.snake[0]
+    game.food = (head[0] + 1, head[1])
+    game._tick()
+    assert calls == []
+
+
+def test_m_key_toggles_muted_setting(game, tmp_path):
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_M))
+    assert game.settings["muted"] is True
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_M))
+    assert game.settings["muted"] is False
+
+
 def test_pause_freezes_the_game(game):
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
     assert game.paused is True
@@ -90,6 +116,18 @@ def test_self_collision_kills(game):
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
     game._tick()
     assert game.dead is True
+
+
+def test_death_triggers_death_sound(game, monkeypatch):
+    calls = []
+    monkeypatch.setattr(game.death_sound, "play", lambda: calls.append(1))
+    game.snake = [(5, 5), (5, 6), (5, 7)]
+    game.direction = (0, 1)
+    game.pending = (0, 1)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
+    game._tick()
+    assert game.dead is True
+    assert calls == [1]
 
 
 def test_restart_after_death(game):

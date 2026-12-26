@@ -24,6 +24,15 @@ jobs:
           enable-cache: true
       - name: Build site
         run: uv run python .github/pages_build.py
+      - name: Build web game
+        run: |
+          uv sync --frozen --group web --no-install-project
+          uv run --frozen --group web python -c "import shutil, pathlib; src=pathlib.Path('src/snake/web.py'); shutil.copyfile(src, src.with_name('main.py'))"
+          uv run --frozen --group web python -m pygbag --build --PYBUILD 3.12 --cdn https://pygame-web.github.io/cdn/0.9.3/ web/
+      - name: Assemble Pages artifact
+        run: |
+          rm -rf web/build/web-cache
+          cp -a web/build/web/. build/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build

@@ -3,3 +3,9 @@ __pycache__/
 highscore.json
 settings.json
 stats.json
+src/snake/main.py
+web/main.py
+web/build/
+build/*.apk
+build/*.tar.gz
+build/*.zip

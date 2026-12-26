@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 BUILD_DIR = ROOT / "build"
-OUTPUT = BUILD_DIR / "index.html"
+OUTPUT = BUILD_DIR / "README.html"
 
 CSS = """
 :root { color-scheme: dark; }

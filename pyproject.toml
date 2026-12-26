@@ -10,6 +10,7 @@ dependencies = ["pyqt6>=6.12", "setuptools-scm>=9"]
 dev = ["pytest", "ruff"]
 web = [
     "pygame-ce>=2.5.9",
+    "pygbag>=0.9.3",
 ]
 
 [tool.pytest.ini_options]

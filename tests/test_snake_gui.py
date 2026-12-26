@@ -143,3 +143,26 @@ def test_field_size_changes_board(qapp, tmp_path, monkeypatch):
     game.timer.stop()
     assert (game.cols, game.rows) == snake_gui.FIELDS["Medium"]
     game.close()
+
+
+def test_obstacles_spawn_away_from_start_and_kill(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui._save_settings({"obstacles": True})
+    game = Game()
+    game.timer.stop()
+    assert len(game.obstacles) == snake_gui.OBSTACLE_COUNT
+    start = {(x, y) for x in range(game.cols // 2 - 4, game.cols // 2 + 4)
+             for y in range(game.rows // 2 - 2, game.rows // 2 + 3)}
+    assert not (game.obstacles & start)
+    assert game.food not in game.obstacles
+    ox, oy = next(iter(game.obstacles))
+    game.snake = [(ox - 1, oy), (ox - 2, oy), (ox - 3, oy)]
+    game.direction = (1, 0)
+    game.pending = (1, 0)
+    game._tick()
+    assert game.dead is True
+    game.close()
+
+
+def test_no_obstacles_by_default(game):
+    assert game.obstacles == set()

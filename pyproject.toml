@@ -7,6 +7,9 @@ dependencies = ["pyqt6>=6.12", "setuptools-scm>=9"]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
+web = [
+    "pygame-ce>=2.5.9",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

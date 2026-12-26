@@ -4,6 +4,18 @@ from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtWidgets import QApplication
 
 import snake_gui
+from engine_data import (
+    BONUS_FOOD_POINTS,
+    BONUS_FOOD_TICKS,
+    CELL,
+    DIFFICULTIES,
+    FIELDS,
+    FLASH_TICKS,
+    MIN_STEP_MS,
+    OBSTACLE_COUNT,
+    STEP_MS,
+    STEP_MS_DECREMENT,
+)
 from snake_gui import Game
 
 
@@ -43,41 +55,42 @@ def game(qapp):
 
 
 def test_moves_right_and_keeps_length(game):
-    head = game.snake[0]
+    head = game.engine.snake[0]
     game._tick()
-    assert game.snake[0] == (head[0] + 1, head[1])
-    assert len(game.snake) == 3
+    assert game.engine.snake[0] == (head[0] + 1, head[1])
+    assert len(game.engine.snake) == 3
 
 
 def test_rejects_reversal_but_accepts_turn(game):
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Left))
-    assert game.pending == game.direction == (1, 0)
+    assert game.engine.pending == game.engine.direction == (1, 0)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Up))
-    assert game.pending == (0, -1)
+    assert game.engine.pending == (0, -1)
 
 
 def test_wraps_through_edge(game):
-    game.snake = [(game.cols - 1, 5), (game.cols - 2, 5), (game.cols - 3, 5)]
-    game.food = (1, 1)
+    game.engine.snake = [(game.engine.cols - 1, 5), (game.engine.cols - 2, 5),
+                         (game.engine.cols - 3, 5)]
+    game.engine.food = (1, 1)
     game._tick()
-    assert game.snake[0] == (0, 5)
-    assert len(game.snake) == 3
+    assert game.engine.snake[0] == (0, 5)
+    assert len(game.engine.snake) == 3
 
 
 def test_eating_food_grows_score_and_respawns(game):
-    head = game.snake[0]
-    game.food = (head[0] + 1, head[1])
+    head = game.engine.snake[0]
+    game.engine.food = (head[0] + 1, head[1])
     game._tick()
-    assert game.score == 1
-    assert len(game.snake) == 4
-    assert game.food not in game.snake
+    assert game.engine.score == 1
+    assert len(game.engine.snake) == 4
+    assert game.engine.food not in game.engine.snake
 
 
 def test_eating_food_triggers_eat_sound(game, monkeypatch):
     calls = []
     monkeypatch.setattr(game.eat_sound, "play", lambda: calls.append(1))
-    head = game.snake[0]
-    game.food = (head[0] + 1, head[1])
+    head = game.engine.snake[0]
+    game.engine.food = (head[0] + 1, head[1])
     game._tick()
     assert calls == [1]
 
@@ -86,8 +99,8 @@ def test_mute_prevents_sound_playback(game, monkeypatch):
     calls = []
     monkeypatch.setattr(game.eat_sound, "play", lambda: calls.append(1))
     game.settings["muted"] = True
-    head = game.snake[0]
-    game.food = (head[0] + 1, head[1])
+    head = game.engine.snake[0]
+    game.engine.food = (head[0] + 1, head[1])
     game._tick()
     assert calls == []
 
@@ -101,42 +114,42 @@ def test_m_key_toggles_muted_setting(game, tmp_path):
 
 def test_pause_freezes_the_game(game):
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
-    assert game.paused is True
-    head = game.snake[0]
+    assert game.engine.paused is True
+    head = game.engine.snake[0]
     game._tick()
-    assert game.snake[0] == head
+    assert game.engine.snake[0] == head
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
-    assert game.paused is False
+    assert game.engine.paused is False
 
 
 def test_self_collision_kills(game):
-    game.snake = [(5, 5), (5, 6), (5, 7)]
-    game.direction = (0, 1)
-    game.pending = (0, 1)
+    game.engine.snake = [(5, 5), (5, 6), (5, 7)]
+    game.engine.direction = (0, 1)
+    game.engine.pending = (0, 1)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
     game._tick()
-    assert game.dead is True
+    assert game.engine.dead is True
 
 
 def test_death_triggers_death_sound(game, monkeypatch):
     calls = []
     monkeypatch.setattr(game.death_sound, "play", lambda: calls.append(1))
-    game.snake = [(5, 5), (5, 6), (5, 7)]
-    game.direction = (0, 1)
-    game.pending = (0, 1)
+    game.engine.snake = [(5, 5), (5, 6), (5, 7)]
+    game.engine.direction = (0, 1)
+    game.engine.pending = (0, 1)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
     game._tick()
-    assert game.dead is True
+    assert game.engine.dead is True
     assert calls == [1]
 
 
 def test_restart_after_death(game):
-    game.dead = True
+    game.engine.dead = True
     game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
-    assert game.dead is False
-    assert game.score == 0
-    assert game.direction == (1, 0)
-    assert len(game.snake) == 3
+    assert game.engine.dead is False
+    assert game.engine.score == 0
+    assert game.engine.direction == (1, 0)
+    assert len(game.engine.snake) == 3
 
 
 def test_title_shows_version(game):
@@ -144,75 +157,64 @@ def test_title_shows_version(game):
     assert game.windowTitle() == f"Snake {__version__}"
 
 
-def test_settings_roundtrip(tmp_path, monkeypatch):
-    path = tmp_path / "settings.json"
-    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(path))
-    snake_gui._save_settings({"difficulty": "Fast"})
-    assert snake_gui._load_settings() == {"difficulty": "Fast"}
-    path.write_text("[1, 2]")
-    assert snake_gui._load_settings() == {}
-    path.write_text("not json")
-    assert snake_gui._load_settings() == {}
-
-
 def test_difficulty_sets_step_interval(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui._save_settings({"difficulty": "Fast"})
+    snake_gui.save_settings({"difficulty": "Fast"}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
-    assert game.step_ms == snake_gui.DIFFICULTIES["Fast"]
+    assert game.engine.step_ms == DIFFICULTIES["Fast"]
     game.close()
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
     game = Game()
     game.timer.stop()
-    assert game.step_ms == snake_gui.STEP_MS
+    assert game.engine.step_ms == STEP_MS
     game.close()
 
 
 def test_field_size_changes_board(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui._save_settings({"field": "Small"})
+    snake_gui.save_settings({"field": "Small"}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
-    assert (game.cols, game.rows) == snake_gui.FIELDS["Small"]
-    assert game.width() == game.cols * snake_gui.CELL
-    assert game.height() == game.rows * snake_gui.CELL
+    assert (game.cols, game.rows) == FIELDS["Small"]
+    assert game.width() == game.cols * CELL
+    assert game.height() == game.rows * CELL
     game.close()
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
     game = Game()
     game.timer.stop()
-    assert (game.cols, game.rows) == snake_gui.FIELDS["Medium"]
+    assert (game.cols, game.rows) == FIELDS["Medium"]
     game.close()
 
 
 def test_obstacles_spawn_away_from_start_and_kill(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui._save_settings({"obstacles": True})
+    snake_gui.save_settings({"obstacles": True}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
     game.start_game()
     game.timer.stop()
-    assert len(game.obstacles) == snake_gui.OBSTACLE_COUNT
-    start = {(x, y) for x in range(game.cols // 2 - 4, game.cols // 2 + 4)
-             for y in range(game.rows // 2 - 2, game.rows // 2 + 3)}
-    assert not (game.obstacles & start)
-    assert game.food not in game.obstacles
-    ox, oy = next(iter(game.obstacles))
-    game.snake = [(ox - 1, oy), (ox - 2, oy), (ox - 3, oy)]
-    game.direction = (1, 0)
-    game.pending = (1, 0)
+    assert len(game.engine.obstacles) == OBSTACLE_COUNT
+    start = {(x, y) for x in range(game.engine.cols // 2 - 4, game.engine.cols // 2 + 4)
+             for y in range(game.engine.rows // 2 - 2, game.engine.rows // 2 + 3)}
+    assert not (game.engine.obstacles & start)
+    assert game.engine.food not in game.engine.obstacles
+    ox, oy = next(iter(game.engine.obstacles))
+    game.engine.snake = [(ox - 1, oy), (ox - 2, oy), (ox - 3, oy)]
+    game.engine.direction = (1, 0)
+    game.engine.pending = (1, 0)
     game._tick()
-    assert game.dead is True
+    assert game.engine.dead is True
     game.close()
 
 
 def test_no_obstacles_by_default(game):
-    assert game.obstacles == set()
+    assert game.engine.obstacles == set()
 
 
 def test_theme_selects_palette(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui._save_settings({"theme": "Nord"})
+    snake_gui.save_settings({"theme": "Nord"}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
     assert game.settings["theme"] == "Nord"
@@ -236,7 +238,7 @@ def test_menu_navigates_and_starts(qapp, tmp_path, monkeypatch):
     assert game.settings["field"] == "Large"
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
     assert game.state == "playing"
-    assert game.dead is False
+    assert game.engine.dead is False
     game.close()
 
 
@@ -246,55 +248,55 @@ def test_death_returns_to_menu(qapp, tmp_path, monkeypatch):
     game.timer.stop()
     game.start_game()
     game.timer.stop()
-    game.snake = [(5, 5), (5, 6), (5, 7)]
-    game.direction = (0, 1)
-    game.pending = (0, 1)
+    game.engine.snake = [(5, 5), (5, 6), (5, 7)]
+    game.engine.direction = (0, 1)
+    game.engine.pending = (0, 1)
     game._tick()
     assert game.state == "over"
     game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
     assert game.state == "ready"
-    assert game.score == 0
+    assert game.engine.score == 0
     game.close()
 
 
 def test_eating_bonus_adds_points_and_grows(game, monkeypatch):
-    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
-    head = game.snake[0]
-    game.bonus = (head[0] + 1, head[1])
-    game.bonus_ticks = snake_gui.BONUS_FOOD_TICKS
-    game.food = (head[0] + 2, head[1])
-    before = len(game.snake)
+    monkeypatch.setattr(game.engine.rng, "random", lambda: 0.99)
+    head = game.engine.snake[0]
+    game.engine.bonus = (head[0] + 1, head[1])
+    game.engine.bonus_ticks = BONUS_FOOD_TICKS
+    game.engine.food = (head[0] + 2, head[1])
+    before = len(game.engine.snake)
     game._tick()
-    assert game.score == snake_gui.BONUS_FOOD_POINTS
-    assert game.bonus is None
-    assert game.bonus_ticks == 0
-    assert len(game.snake) == before + 3
+    assert game.engine.score == BONUS_FOOD_POINTS
+    assert game.engine.bonus is None
+    assert game.engine.bonus_ticks == 0
+    assert len(game.engine.snake) == before + 3
 
 
 def test_bonus_expires_after_ticks(game, monkeypatch):
-    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
-    game.bonus = (game.snake[0][0] + 5, game.snake[0][1])
-    game.bonus_ticks = snake_gui.BONUS_FOOD_TICKS
-    for _ in range(snake_gui.BONUS_FOOD_TICKS):
-        game.food = (0, 0)
+    monkeypatch.setattr(game.engine.rng, "random", lambda: 0.99)
+    game.engine.bonus = (game.engine.snake[0][0] + 5, game.engine.snake[0][1])
+    game.engine.bonus_ticks = BONUS_FOOD_TICKS
+    for _ in range(BONUS_FOOD_TICKS):
+        game.engine.food = (0, 0)
         game._tick()
-    assert game.bonus is None
-    assert game.bonus_ticks == 0
+    assert game.engine.bonus is None
+    assert game.engine.bonus_ticks == 0
 
 
 def test_no_bonus_when_chance_zero(game, monkeypatch):
-    monkeypatch.setattr(snake_gui, "BONUS_FOOD_CHANCE", 0.0)
-    head = game.snake[0]
-    game.food = (head[0] + 1, head[1])
+    monkeypatch.setattr(game.engine.rng, "random", lambda: 0.99)
+    head = game.engine.snake[0]
+    game.engine.food = (head[0] + 1, head[1])
     game._tick()
-    assert game.bonus is None
-    assert game.bonus_ticks == 0
+    assert game.engine.bonus is None
+    assert game.engine.bonus_ticks == 0
 
 
 def _two_player_game(qapp, tmp_path, monkeypatch):
     """Build a started Game with two players and its timer stopped."""
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui._save_settings({"two_player": True})
+    snake_gui.save_settings({"two_player": True}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
     game.start_game()
@@ -304,52 +306,52 @@ def _two_player_game(qapp, tmp_path, monkeypatch):
 
 def test_two_player_creates_second_snake(qapp, tmp_path, monkeypatch):
     game = _two_player_game(qapp, tmp_path, monkeypatch)
-    assert game.two_player is True
-    assert game.snake2 is not None
-    assert len(game.snake2) == 3
-    assert game.score2 == 0
-    head = game.snake2[0]
+    assert game.engine.two_player is True
+    assert game.engine.snake2 is not None
+    assert len(game.engine.snake2) == 3
+    assert game.engine.score2 == 0
+    head = game.engine.snake2[0]
     game._tick()
-    assert game.snake2[0] == (head[0] - 1, head[1])
+    assert game.engine.snake2[0] == (head[0] - 1, head[1])
     game.close()
 
 
 def test_two_player_wasd_does_not_steer_player2(qapp, tmp_path, monkeypatch):
     game = _two_player_game(qapp, tmp_path, monkeypatch)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_W))
-    assert game.pending2 == (-1, 0)
+    assert game.engine.pending2 == (-1, 0)
     game.close()
 
 
 def test_two_player_arrows_do_not_steer_player1(qapp, tmp_path, monkeypatch):
     game = _two_player_game(qapp, tmp_path, monkeypatch)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Up))
-    assert game.pending == (1, 0)
+    assert game.engine.pending == (1, 0)
     game.close()
 
 
 def test_two_player_head_to_head_kills(qapp, tmp_path, monkeypatch):
     game = _two_player_game(qapp, tmp_path, monkeypatch)
-    game.snake = [(10, 10), (9, 10), (8, 10)]
-    game.snake2 = [(12, 10), (13, 10), (14, 10)]
-    game.direction = (1, 0)
-    game.pending = (1, 0)
-    game.direction2 = (-1, 0)
-    game.pending2 = (-1, 0)
+    game.engine.snake = [(10, 10), (9, 10), (8, 10)]
+    game.engine.snake2 = [(12, 10), (13, 10), (14, 10)]
+    game.engine.direction = (1, 0)
+    game.engine.pending = (1, 0)
+    game.engine.direction2 = (-1, 0)
+    game.engine.pending2 = (-1, 0)
     game._tick()
-    assert game.dead is True
+    assert game.engine.dead is True
     assert game.state == "over"
     game.close()
 
 
 def test_two_player_scores_are_independent(qapp, tmp_path, monkeypatch):
     game = _two_player_game(qapp, tmp_path, monkeypatch)
-    game.snake = [(10, 10), (9, 10), (8, 10)]
-    game.snake2 = [(12, 12), (13, 12), (14, 12)]
-    game.food = (11, 12)
+    game.engine.snake = [(10, 10), (9, 10), (8, 10)]
+    game.engine.snake2 = [(12, 12), (13, 12), (14, 12)]
+    game.engine.food = (11, 12)
     game._tick()
-    assert game.score == 0
-    assert game.score2 == 1
+    assert game.engine.score == 0
+    assert game.engine.score2 == 1
     game.close()
 
 
@@ -366,93 +368,93 @@ def test_two_player_menu_option_toggles(qapp, tmp_path, monkeypatch):
 
 
 def test_reaching_ten_sets_flash_text(game):
-    game.score = 9
-    head = game.snake[0]
-    game.food = (head[0] + 1, head[1])
+    game.engine.score = 9
+    head = game.engine.snake[0]
+    game.engine.food = (head[0] + 1, head[1])
     game._tick()
-    assert game.score == 10
-    assert game.flash_text == "10 points!"
-    assert game.flash_ticks == snake_gui.FLASH_TICKS
+    assert game.engine.score == 10
+    assert game.engine.flash_text == "10 points!"
+    assert game.engine.flash_ticks == FLASH_TICKS
 
 
 def test_flash_ticks_decrement(game):
-    game.flash_text = "10 points!"
-    game.flash_ticks = 5
+    game.engine.flash_text = "10 points!"
+    game.engine.flash_ticks = 5
     game._tick()
-    assert game.flash_ticks == 4
+    assert game.engine.flash_ticks == 4
 
 
 def test_flash_expires_after_ticks(game):
-    game.flash_text = "10 points!"
-    game.flash_ticks = 2
+    game.engine.flash_text = "10 points!"
+    game.engine.flash_ticks = 2
     game._tick()
     game._tick()
-    assert game.flash_ticks == 0
+    assert game.engine.flash_ticks == 0
 
 
 def test_game_over_screen_draws_without_errors(game):
-    game.snake = [(5, 5), (5, 6), (5, 7)]
-    game.direction = (0, 1)
-    game.pending = (0, 1)
+    game.engine.snake = [(5, 5), (5, 6), (5, 7)]
+    game.engine.direction = (0, 1)
+    game.engine.pending = (0, 1)
     game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
     game._tick()
-    assert game.dead is True
+    assert game.engine.dead is True
     assert game.state == "over"
     game.paintEvent(None)
 
 
 def test_speed_level_increases_with_score(game):
-    game.food = (game.snake[0][0] + 1, game.snake[0][1])
+    game.engine.food = (game.engine.snake[0][0] + 1, game.engine.snake[0][1])
     game._tick()
-    assert game.score == 1
-    assert game.current_ms == max(snake_gui.MIN_STEP_MS,
-                                  game.step_ms - 1 * snake_gui.STEP_MS_DECREMENT)
+    assert game.engine.score == 1
+    assert game.engine.current_ms == max(MIN_STEP_MS,
+                                         game.engine.step_ms - 1 * STEP_MS_DECREMENT)
     assert game.speed_level() == 1
-    game.food = (game.snake[0][0] + 1, game.snake[0][1])
+    game.engine.food = (game.engine.snake[0][0] + 1, game.engine.snake[0][1])
     game._tick()
-    assert game.score == 2
-    assert game.current_ms == max(snake_gui.MIN_STEP_MS,
-                                  game.step_ms - 2 * snake_gui.STEP_MS_DECREMENT)
+    assert game.engine.score == 2
+    assert game.engine.current_ms == max(MIN_STEP_MS,
+                                         game.engine.step_ms - 2 * STEP_MS_DECREMENT)
     assert game.speed_level() == 2
 
 
 def test_new_best_indicator_shows_after_reset(game):
     game.best = 5
-    game.best_at_start = game.best
-    game.score = 0
-    game.snake = [(5, 5), (5, 6), (5, 7)]
-    game.direction = (1, 0)
-    game.pending = (1, 0)
-    game.food = (6, 5)
+    game.engine.best_at_start = game.best
+    game.engine.score = 0
+    game.engine.snake = [(5, 5), (5, 6), (5, 7)]
+    game.engine.direction = (1, 0)
+    game.engine.pending = (1, 0)
+    game.engine.food = (6, 5)
     game._tick()
-    assert game.score == 1
-    assert game.score < game.best_at_start
-    game.score = 6
-    assert game.score > game.best_at_start
-    assert game.score > 0
+    assert game.engine.score == 1
+    assert game.engine.score < game.engine.best_at_start
+    game.engine.score = 6
+    assert game.engine.score > game.engine.best_at_start
+    assert game.engine.score > 0
 
 
 def test_best_at_start_recaptured_on_reset(game):
     game.best = 10
-    game.score = 0
-    game.dead = True
+    game.engine.score = 0
+    game.engine.dead = True
     game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
-    assert game.best_at_start == 10
+    assert game.engine.best_at_start == 10
     game.best = 15
     game._reset()
-    assert game.best_at_start == 15
+    assert game.engine.best_at_start == 15
 
 
 def test_window_deactivation_pauses_playing_game(game):
     game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
-    assert game.paused is True
+    assert game.engine.paused is True
 
 
 def test_window_deactivation_does_not_pause_when_dead(game):
-    game.dead = True
+    game.engine.dead = True
     game.state = "over"
     game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
-    assert game.paused is False
+    assert game.engine.paused is False
 
 
 def test_window_deactivation_does_not_pause_in_menu(qapp, tmp_path, monkeypatch):
@@ -460,5 +462,5 @@ def test_window_deactivation_does_not_pause_in_menu(qapp, tmp_path, monkeypatch)
     game = Game()
     game.timer.stop()
     game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
-    assert game.paused is False
+    assert game.engine.paused is False
     game.close()

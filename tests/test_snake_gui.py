@@ -367,6 +367,18 @@ def test_two_player_menu_option_toggles(qapp, tmp_path, monkeypatch):
     game.close()
 
 
+def test_view_option_toggles_3d(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    game = Game()
+    game.timer.stop()
+    assert game._option_value("View") == "2D"
+    game.option = 5
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Right))
+    assert game.settings["view_3d"] is True
+    assert game._option_value("View") == "3D"
+    game.close()
+
+
 def test_reaching_ten_sets_flash_text(game):
     game.engine.score = 9
     head = game.engine.snake[0]

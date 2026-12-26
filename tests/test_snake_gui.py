@@ -1,6 +1,6 @@
 """Offscreen tests for the PyQt6 Game class in snake_gui.py."""
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtWidgets import QApplication
 
 import snake_gui
@@ -441,3 +441,24 @@ def test_best_at_start_recaptured_on_reset(game):
     game.best = 15
     game._reset()
     assert game.best_at_start == 15
+
+
+def test_window_deactivation_pauses_playing_game(game):
+    game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+    assert game.paused is True
+
+
+def test_window_deactivation_does_not_pause_when_dead(game):
+    game.dead = True
+    game.state = "over"
+    game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+    assert game.paused is False
+
+
+def test_window_deactivation_does_not_pause_in_menu(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    game = Game()
+    game.timer.stop()
+    game.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+    assert game.paused is False
+    game.close()

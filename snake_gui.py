@@ -11,7 +11,7 @@ import sys
 import tempfile
 import wave
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtCore import QEvent, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtMultimedia import QSoundEffect
 from PyQt6.QtWidgets import QApplication, QWidget
@@ -453,6 +453,14 @@ class Game(QWidget):
         p.setPen(QColor(color))
         p.setFont(QFont("Menlo", 18, QFont.Weight.Bold))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, text)
+
+    def changeEvent(self, event):
+        """Pause the game automatically when the window loses focus."""
+        if (event.type() == QEvent.Type.WindowDeactivate
+                and self.state == "playing" and not self.dead):
+            self.paused = True
+            self.update()
+        super().changeEvent(event)
 
     def keyReleaseEvent(self, event):
         """Return to the menu when Space or Enter arrives after death."""

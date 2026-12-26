@@ -1,0 +1,91 @@
+"""Offscreen tests for the PyQt6 Game class in snake_gui.py."""
+import pytest
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication
+
+from snake_gui import COLS, Game
+
+
+class FakeKeyEvent:
+    """Minimal stand-in for a Qt key event: only key() is used."""
+
+    def __init__(self, key):
+        self._key = key
+
+    def key(self):
+        return self._key
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    """Provide one QApplication for the whole module, offscreen."""
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+@pytest.fixture
+def game(qapp):
+    """Build a Game with its timer stopped so tests drive _tick manually."""
+    instance = Game()
+    instance.timer.stop()
+    yield instance
+    instance.close()
+
+
+def test_moves_right_and_keeps_length(game):
+    head = game.snake[0]
+    game._tick()
+    assert game.snake[0] == (head[0] + 1, head[1])
+    assert len(game.snake) == 3
+
+
+def test_rejects_reversal_but_accepts_turn(game):
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Left))
+    assert game.pending == game.direction == (1, 0)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Up))
+    assert game.pending == (0, -1)
+
+
+def test_wraps_through_edge(game):
+    game.snake = [(COLS - 1, 5), (COLS - 2, 5), (COLS - 3, 5)]
+    game.food = (1, 1)
+    game._tick()
+    assert game.snake[0] == (0, 5)
+    assert len(game.snake) == 3
+
+
+def test_eating_food_grows_score_and_respawns(game):
+    head = game.snake[0]
+    game.food = (head[0] + 1, head[1])
+    game._tick()
+    assert game.score == 1
+    assert len(game.snake) == 4
+    assert game.food not in game.snake
+
+
+def test_pause_freezes_the_game(game):
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.paused is True
+    head = game.snake[0]
+    game._tick()
+    assert game.snake[0] == head
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.paused is False
+
+
+def test_self_collision_kills(game):
+    game.snake = [(5, 5), (5, 6), (5, 7)]
+    game.direction = (0, 1)
+    game.pending = (0, 1)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
+    game._tick()
+    assert game.dead is True
+
+
+def test_restart_after_death(game):
+    game.dead = True
+    game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.dead is False
+    assert game.score == 0
+    assert game.direction == (1, 0)
+    assert len(game.snake) == 3

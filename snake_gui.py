@@ -99,6 +99,7 @@ class Game(QWidget):
         self.settings = _load_settings()
         self.best = _load_best()
         self.setWindowTitle(f"Snake {__version__}")
+        self.current_ms = STEP_MS
         self.state = "ready"
         self.option = 0
         self.cols, self.rows = FIELDS.get(self.settings.get("field"), (COLS, ROWS))
@@ -145,12 +146,18 @@ class Game(QWidget):
         self.dead = False
         self.flash_text = ""
         self.flash_ticks = 0
+        self.best_at_start = self.best
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
         self.obstacles = self._spawn_obstacles()
         self.food = self._spawn_food()
         self.bonus = None
         self.bonus_ticks = 0
-        self.timer.start(self.step_ms)
+        self._restart_timer(self.step_ms)
+
+    def _restart_timer(self, interval_ms):
+        """Restart the tick timer and record the new interval."""
+        self.current_ms = interval_ms
+        self.timer.start(interval_ms)
 
     def _spawn_obstacles(self):
         """Scatter static blocks away from the starting areas."""
@@ -319,8 +326,8 @@ class Game(QWidget):
             self.snake.append(self.snake[-1])
             ate = True
         if ate:
-            self.timer.start(max(MIN_STEP_MS,
-                                 self.step_ms - self.score * STEP_MS_DECREMENT))
+            self._restart_timer(max(MIN_STEP_MS,
+                                   self.step_ms - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
         if self.two_player:
@@ -347,6 +354,10 @@ class Game(QWidget):
                     json.dump({"best": self.best}, f)
             except OSError:
                 pass
+
+    def speed_level(self):
+        """Compute the speed level based on how many decrements have occurred."""
+        return (self.step_ms - self.current_ms) // STEP_MS_DECREMENT
 
     def paintEvent(self, _):
         theme = THEMES.get(self.settings.get("theme"), THEMES["Mocha"])
@@ -375,9 +386,14 @@ class Game(QWidget):
                           f"   Best: {max(self.best, self.score, self.score2)}")
         else:
             score_text = f"Score: {self.score}   Best: {max(self.best, self.score)}"
+        score_text += f"   Lv {self.speed_level()}"
         if self.settings.get("muted"):
             score_text += "   Muted"
         p.drawText(8, 18, score_text)
+        if self.score > self.best_at_start and self.score > 0:
+            p.setPen(QColor(theme["food"]))
+            p.drawText(8 + p.fontMetrics().horizontalAdvance(score_text), 18,
+                       "  NEW BEST!")
         if self.flash_ticks > 0:
             p.setFont(QFont("Menlo", 14, QFont.Weight.Bold))
             p.drawText(0, 40, self.width(), 24,

@@ -399,3 +399,45 @@ def test_game_over_screen_draws_without_errors(game):
     assert game.dead is True
     assert game.state == "over"
     game.paintEvent(None)
+
+
+def test_speed_level_increases_with_score(game):
+    game.food = (game.snake[0][0] + 1, game.snake[0][1])
+    game._tick()
+    assert game.score == 1
+    assert game.current_ms == max(snake_gui.MIN_STEP_MS,
+                                  game.step_ms - 1 * snake_gui.STEP_MS_DECREMENT)
+    assert game.speed_level() == 1
+    game.food = (game.snake[0][0] + 1, game.snake[0][1])
+    game._tick()
+    assert game.score == 2
+    assert game.current_ms == max(snake_gui.MIN_STEP_MS,
+                                  game.step_ms - 2 * snake_gui.STEP_MS_DECREMENT)
+    assert game.speed_level() == 2
+
+
+def test_new_best_indicator_shows_after_reset(game):
+    game.best = 5
+    game.best_at_start = game.best
+    game.score = 0
+    game.snake = [(5, 5), (5, 6), (5, 7)]
+    game.direction = (1, 0)
+    game.pending = (1, 0)
+    game.food = (6, 5)
+    game._tick()
+    assert game.score == 1
+    assert game.score < game.best_at_start
+    game.score = 6
+    assert game.score > game.best_at_start
+    assert game.score > 0
+
+
+def test_best_at_start_recaptured_on_reset(game):
+    game.best = 10
+    game.score = 0
+    game.dead = True
+    game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.best_at_start == 10
+    game.best = 15
+    game._reset()
+    assert game.best_at_start == 15

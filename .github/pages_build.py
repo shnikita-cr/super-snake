@@ -157,6 +157,23 @@ def game_page() -> str:
         '</head>',
         '<style>.xterm-rows > div:nth-child(1) { display: none !important; }</style>\n</head>'
     )
+    # pygbag 0.9.3 only substitutes its own cookiecutter keys, so the page
+    # keeps raw placeholders.  Fill the ones the runtime actually uses.
+    text = text.replace("{{cookiecutter.cdn}}", "https://pygame-web.github.io/cdn/0.9.3/")
+    text = text.replace("{{cookiecutter.PYBUILD}}", "3.12")
+    text = text.replace("{{cookiecutter.archive}}", "web")
+    text = text.replace("{{cookiecutter.title}}", "Super Snake")
+    text = text.replace("{{cookiecutter.width}}", "1280")
+    text = text.replace("{{cookiecutter.height}}", "720")
+    text = text.replace("{{cookiecutter.directory}}", "web")
+    text = text.replace("{{cookiecutter.authors}}", "pgw")
+    text = text.replace("{{cookiecutter.version}}", "0.9.3")
+    text = text.replace("{{cookiecutter.spdx}}", "MIT")
+    text = text.replace("{{cookiecutter.xtermjs}}", "1")
+    text = text.replace("{{cookiecutter.ume_block}}", "0")
+    text = text.replace("{{cookiecutter.can_close}}", "0")
+    text = text.replace("{{cookiecutter.autorun}}", "0")
+    text = text.replace("{{cookiecutter.comment}}", "")
     return text
 
 

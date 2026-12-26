@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Змейка на PyQt6: стрелки или WASD, q — выход, пробел — пауза."""
+"""Змейка на PyQt6: стрелки или WASD, q — выход, пробел — пауза.
+Поле бесконечное: на краю змейка появляется с противоположной стороны."""
 import random
 import sys
 
@@ -62,9 +63,9 @@ class Game(QWidget):
             return
         self.direction = self.pending
         hx, hy = self.snake[0]
-        head = (hx + self.direction[0], hy + self.direction[1])
-        if (head in self.snake
-                or not (0 <= head[0] < COLS and 0 <= head[1] < ROWS)):
+        # бесконечное поле: края заворачивают змейку на противоположную сторону
+        head = ((hx + self.direction[0]) % COLS, (hy + self.direction[1]) % ROWS)
+        if head in self.snake:
             self.dead = True
             self.update()
             return

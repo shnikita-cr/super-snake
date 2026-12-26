@@ -217,3 +217,39 @@ def test_death_returns_to_menu(qapp, tmp_path, monkeypatch):
     assert game.state == "ready"
     assert game.score == 0
     game.close()
+
+
+def test_reaching_ten_sets_flash_text(game):
+    game.score = 9
+    head = game.snake[0]
+    game.food = (head[0] + 1, head[1])
+    game._tick()
+    assert game.score == 10
+    assert game.flash_text == "10 points!"
+    assert game.flash_ticks == snake_gui.FLASH_TICKS
+
+
+def test_flash_ticks_decrement(game):
+    game.flash_text = "10 points!"
+    game.flash_ticks = 5
+    game._tick()
+    assert game.flash_ticks == 4
+
+
+def test_flash_expires_after_ticks(game):
+    game.flash_text = "10 points!"
+    game.flash_ticks = 2
+    game._tick()
+    game._tick()
+    assert game.flash_ticks == 0
+
+
+def test_game_over_screen_draws_without_errors(game):
+    game.snake = [(5, 5), (5, 6), (5, 7)]
+    game.direction = (0, 1)
+    game.pending = (0, 1)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
+    game._tick()
+    assert game.dead is True
+    assert game.state == "over"
+    game.paintEvent(None)

@@ -22,6 +22,7 @@ MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
 DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
 OBSTACLE_COUNT = 10
+FLASH_TICKS = 20
 THEMES = {
     "Mocha": {"bg": "#1e1e2e", "food": "#f38ba8", "head": "#89b4fa",
               "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4"},
@@ -73,6 +74,8 @@ class Game(QWidget):
         self.score = 0
         self.paused = False
         self.dead = False
+        self.flash_text = ""
+        self.flash_ticks = 0
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
         self.obstacles = self._spawn_obstacles()
         self.food = self._spawn_food()
@@ -158,6 +161,8 @@ class Game(QWidget):
 
         Modulo wrap keeps the head inside the field, so the board is infinite.
         """
+        if self.flash_ticks > 0:
+            self.flash_ticks -= 1
         if self.state != "playing" or self.paused or self.dead:
             self.update()
             return
@@ -174,6 +179,9 @@ class Game(QWidget):
         self.snake.insert(0, head)
         if head == self.food:
             self.score += 1
+            if self.score % 10 == 0:
+                self.flash_text = f"{self.score} points!"
+                self.flash_ticks = FLASH_TICKS
             self.food = self._spawn_food()
             self.timer.start(max(MIN_STEP_MS,
                                  self.step_ms - self.score * STEP_MS_DECREMENT))
@@ -214,8 +222,12 @@ class Game(QWidget):
         p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
         p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
+        if self.flash_ticks > 0:
+            p.setFont(QFont("Menlo", 14, QFont.Weight.Bold))
+            p.drawText(0, 40, self.width(), 24,
+                       Qt.AlignmentFlag.AlignCenter, self.flash_text)
         if self.dead:
-            self._center_text(p, "Game over. Space: restart", theme["text"])
+            self._paint_game_over(p, theme)
         elif self.paused:
             self._center_text(p, "Paused", theme["text"])
 
@@ -237,6 +249,22 @@ class Game(QWidget):
         p.drawText(0, self.height() - 50, self.width(), 20,
                    Qt.AlignmentFlag.AlignCenter,
                    "Up/Down: choose   Left/Right: change   Space: start")
+
+    def _paint_game_over(self, p, theme):
+        """Draw the multi-line game over overlay."""
+        lines = [
+            ("Game over", 24, QFont.Weight.Bold),
+            (f"Score: {self.score}", 16, QFont.Weight.Normal),
+            (f"Best: {max(self.best, self.score)}", 16, QFont.Weight.Normal),
+            ("Space: menu", 12, QFont.Weight.Normal),
+        ]
+        y = self.height() // 2 - 60
+        for text, size, weight in lines:
+            p.setPen(QColor(theme["text"]))
+            p.setFont(QFont("Menlo", size, weight))
+            p.drawText(0, y, self.width(), size + 8,
+                       Qt.AlignmentFlag.AlignCenter, text)
+            y += size + 12
 
     def _center_text(self, p, text, color):
         p.setPen(QColor(color))

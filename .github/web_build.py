@@ -26,11 +26,11 @@ def stage() -> None:
     if WEB.exists():
         shutil.rmtree(WEB)
     WEB.mkdir(parents=True)
-    entry = (SRC / "web.py").read_text(encoding="utf-8")
-    entry = RELATIVE_IMPORT.sub(r"from \1 import", entry)
-    (WEB / "main.py").write_text(entry, encoding="utf-8")
-    for module in WEB_MODULES:
-        shutil.copyfile(SRC / module, WEB / module)
+    for name in ("web.py", *WEB_MODULES):
+        text = (SRC / name).read_text(encoding="utf-8")
+        text = RELATIVE_IMPORT.sub(r"from \1 import", text)
+        target = "main.py" if name == "web.py" else name
+        (WEB / target).write_text(text, encoding="utf-8")
 
 
 def build() -> None:

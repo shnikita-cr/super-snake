@@ -3,7 +3,14 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
+import snake_gui
 from snake_gui import COLS, Game
+
+
+@pytest.fixture(autouse=True)
+def isolated_files(tmp_path, monkeypatch):
+    """Keep game files out of the repository during tests."""
+    monkeypatch.setattr(snake_gui, "HIGHSCORE_FILE", str(tmp_path / "highscore.json"))
 
 
 class FakeKeyEvent:
@@ -89,3 +96,8 @@ def test_restart_after_death(game):
     assert game.score == 0
     assert game.direction == (1, 0)
     assert len(game.snake) == 3
+
+
+def test_title_shows_version(game):
+    from version import __version__
+    assert game.windowTitle() == f"Snake {__version__}"

@@ -6,10 +6,14 @@ leaves one side.
 """
 import json
 import random
+import struct
 import sys
+import tempfile
+import wave
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtMultimedia import QSoundEffect
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from version import __version__
@@ -47,6 +51,26 @@ OPTIONS = [
     ("Theme", list(THEMES)),
 ]
 
+
+def _make_tone(freq_hz, duration_ms, volume=0.3):
+    """Generate a WAV file and return its path."""
+    sample_rate = 44100
+    n_samples = int(sample_rate * duration_ms / 1000)
+    max_amplitude = 32767
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+        path = f.name
+    with wave.open(path, "w") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        for i in range(n_samples):
+            t = i / sample_rate
+            sample = int(max_amplitude * volume *
+                         (1 if (t * freq_hz) % 1 < 0.5 else -1))
+            wf.writeframes(struct.pack("<h", sample))
+    return path
+
+
 class Game(QWidget):
     def __init__(self):
         super().__init__()
@@ -60,7 +84,24 @@ class Game(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(STEP_MS)
+        self._init_sounds()
         self._reset()
+
+    def _init_sounds(self):
+        """Create sound effects for eat and death."""
+        self._eat_path = _make_tone(880, 60)
+        self._death_path = _make_tone(110, 300)
+        self.eat_sound = QSoundEffect()
+        self.death_sound = QSoundEffect()
+        self.eat_sound.setSource(QUrl.fromLocalFile(self._eat_path))
+        self.death_sound.setSource(QUrl.fromLocalFile(self._death_path))
+
+    def _play_sound(self, name):
+        """Play a named sound effect unless muted."""
+        if self.settings.get("muted"):
+            return
+        sound = getattr(self, f"{name}_sound")
+        sound.play()
 
     def _reset(self):
         """Reset the game state.
@@ -131,6 +172,7 @@ class Game(QWidget):
             self._set_option(name, nxt)
         elif key in (Qt.Key.Key_Space, Qt.Key.Key_Return):
             self.start_game()
+
     def start_game(self):
         """Leave the menu and begin a fresh round."""
         self._reset()
@@ -140,6 +182,9 @@ class Game(QWidget):
         key = event.key()
         if key in (Qt.Key.Key_Q, Qt.Key.Key_Escape):
             self.close()
+        elif key == Qt.Key.Key_M and self.state == "playing":
+            self.settings["muted"] = not self.settings.get("muted", False)
+            _save_settings(self.settings)
         elif self.state == "ready":
             self._menu_key(key)
         elif self.state == "over":
@@ -168,12 +213,14 @@ class Game(QWidget):
         if head in self.snake or head in self.obstacles:
             self.dead = True
             self.state = "over"
+            self._play_sound("death")
             self._save_best()
             self.update()
             return
         self.snake.insert(0, head)
         if head == self.food:
             self.score += 1
+            self._play_sound("eat")
             self.food = self._spawn_food()
             self.timer.start(max(MIN_STEP_MS,
                                  self.step_ms - self.score * STEP_MS_DECREMENT))
@@ -213,7 +260,10 @@ class Game(QWidget):
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
         p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
-        p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
+        score_text = f"Score: {self.score}   Best: {max(self.best, self.score)}"
+        if self.settings.get("muted"):
+            score_text += "   Muted"
+        p.drawText(8, 18, score_text)
         if self.dead:
             self._center_text(p, "Game over. Space: restart", theme["text"])
         elif self.paused:

@@ -36,4 +36,5 @@ OPTIONS = [
     ("Obstacles", ["Off", "On"]),
     ("Players", ["One", "Two"]),
     ("Theme", list(THEMES)),
+    ("View", ["2D", "3D"]),
 ]

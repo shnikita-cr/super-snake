@@ -9,7 +9,7 @@ import sys
 import tempfile
 import wave
 
-from PyQt6.QtCore import QEvent, Qt, QTimer, QUrl
+from PyQt6.QtCore import QEvent, QRectF, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtMultimedia import QSoundEffect
 from PyQt6.QtWidgets import QApplication, QWidget
@@ -128,6 +128,8 @@ class Game(QWidget):
             return "Two" if self.settings.get("two_player") else "One"
         if name == "Field":
             return self.settings.get("field", "Medium")
+        if name == "View":
+            return "3D" if self.settings.get("view_3d") else "2D"
         values = dict(OPTIONS)[name]
         return self.settings.get(name.lower(), values[0])
 
@@ -136,6 +138,8 @@ class Game(QWidget):
             self.settings["obstacles"] = value == "On"
         elif name == "Players":
             self.settings["two_player"] = value == "Two"
+        elif name == "View":
+            self.settings["view_3d"] = value == "3D"
         else:
             self.settings[name.lower()] = value
         save_settings(self.settings, SETTINGS_FILE)
@@ -224,21 +228,10 @@ class Game(QWidget):
         if self.state == "ready":
             self._paint_menu(p, theme)
             return
-        p.setBrush(QColor(theme["obstacle"]))
-        for x, y in self.engine.obstacles:
-            p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
-        fx, fy = self.engine.food
-        p.setBrush(QColor(theme["food"]))
-        p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)
-        if self.engine.bonus is not None and \
-                (self.engine.bonus_ticks // 5) % 2 == 0:
-            bx, by = self.engine.bonus
-            p.setBrush(QColor(theme["bonus"]))
-            p.drawRect(bx * CELL + 1, by * CELL + 1, CELL - 2, CELL - 2)
-        self._paint_snake(p, self.engine.snake, theme["head"], theme["body"])
-        if self.engine.two_player:
-            self._paint_snake(p, self.engine.snake2,
-                              theme["head2"], theme["body2"])
+        if self.settings.get("view_3d"):
+            self._paint_board_3d(p, theme)
+        else:
+            self._paint_board_2d(p, theme)
         p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
         if self.engine.two_player:
@@ -275,6 +268,75 @@ class Game(QWidget):
         for i, (x, y) in enumerate(snake):
             p.setBrush(QColor(head_color if i == 0 else body_color))
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
+
+    def _paint_board_2d(self, p, theme):
+        """Draw the flat board: obstacles, food, bonus and both snakes."""
+        p.setBrush(QColor(theme["obstacle"]))
+        for x, y in self.engine.obstacles:
+            p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
+        fx, fy = self.engine.food
+        p.setBrush(QColor(theme["food"]))
+        p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)
+        if self.engine.bonus is not None and \
+                (self.engine.bonus_ticks // 5) % 2 == 0:
+            bx, by = self.engine.bonus
+            p.setBrush(QColor(theme["bonus"]))
+            p.drawRect(bx * CELL + 1, by * CELL + 1, CELL - 2, CELL - 2)
+        self._paint_snake(p, self.engine.snake, theme["head"], theme["body"])
+        if self.engine.two_player:
+            self._paint_snake(p, self.engine.snake2,
+                              theme["head2"], theme["body2"])
+
+    def _paint_board_3d(self, p, theme):
+        """Draw a tilted board with raised blocks for obstacles, food and snakes."""
+        geom = self._board_3d_geom()
+        for y in range(self.engine.rows):
+            shade = 110 + (y % 2) * 10
+            p.fillRect(QRectF(geom["left"], geom["top_y"] + y * geom["row_h"],
+                               geom["board_w"], geom["row_h"]),
+                       QColor(theme["bg"]).darker(shade))
+        for x, y in self.engine.obstacles:
+            self._paint_block(p, geom, x, y,
+                              QColor(theme["obstacle"]).lighter(120))
+        fx, fy = self.engine.food
+        self._paint_block(p, geom, fx, fy, QColor(theme["food"]))
+        if self.engine.bonus is not None and \
+                (self.engine.bonus_ticks // 5) % 2 == 0:
+            bx, by = self.engine.bonus
+            self._paint_block(p, geom, bx, by, QColor(theme["bonus"]))
+        self._paint_snake_3d(p, self.engine.snake, theme, "head", "body")
+        if self.engine.two_player:
+            self._paint_snake_3d(p, self.engine.snake2, theme,
+                                 "head2", "body2")
+
+    def _board_3d_geom(self):
+        """Board geometry for the 3D view, shared by its draw helpers."""
+        cell = self.width() / self.engine.cols
+        row_h = self.height() / (self.engine.rows + 3)
+        board_w = self.engine.cols * cell
+        board_h = self.engine.rows * row_h
+        return {"left": (self.width() - board_w) / 2,
+                "top_y": (self.height() - board_h) / 2,
+                "cell": cell, "row_h": row_h, "board_w": board_w}
+
+    def _paint_block(self, p, geom, x, y, color):
+        """Draw one raised cell: a bright top face and a darker front face."""
+        left_x = geom["left"] + x * geom["cell"]
+        top = geom["top_y"] + y * geom["row_h"]
+        depth = geom["row_h"] * 0.5
+        p.setBrush(color.lighter(135))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawRect(QRectF(left_x, top - depth, geom["cell"], geom["row_h"]))
+        p.setBrush(color.darker(120))
+        p.drawRect(QRectF(left_x, top + geom["row_h"] - depth,
+                          geom["cell"], depth))
+
+    def _paint_snake_3d(self, p, snake, theme, head_key, body_key):
+        """Draw one snake on the 3D board, head in its own color."""
+        geom = self._board_3d_geom()
+        for i, (x, y) in enumerate(snake):
+            color = QColor(theme[head_key if i == 0 else body_key])
+            self._paint_block(p, geom, x, y, color)
 
     def _paint_menu(self, p, theme):
         p.setPen(QColor(theme["text"]))

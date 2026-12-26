@@ -4,8 +4,7 @@ highscore.json
 settings.json
 stats.json
 src/snake/main.py
-web/main.py
-web/build/
+web/
 build/*.apk
 build/*.tar.gz
 build/*.zip

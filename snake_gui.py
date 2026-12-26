@@ -24,11 +24,14 @@ DIFFICULTIES = {"Chill": 150, "Normal": 100, "Fast": 70}
 OBSTACLE_COUNT = 10
 THEMES = {
     "Mocha": {"bg": "#1e1e2e", "food": "#f38ba8", "head": "#89b4fa",
-              "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4"},
+              "body": "#94e2d5", "obstacle": "#585b70", "text": "#cdd6f4",
+              "head2": "#fab387", "body2": "#f9e2af"},
     "Latte": {"bg": "#eff1f5", "food": "#d20f39", "head": "#1e66f5",
-              "body": "#40a02b", "obstacle": "#8c8fa1", "text": "#4c4f69"},
+              "body": "#40a02b", "obstacle": "#8c8fa1", "text": "#4c4f69",
+              "head2": "#fe640b", "body2": "#df8e1d"},
     "Nord": {"bg": "#2e3440", "food": "#bf616a", "head": "#88c0d0",
-             "body": "#a3be8c", "obstacle": "#4c566a", "text": "#eceff4"},
+             "body": "#a3be8c", "obstacle": "#4c566a", "text": "#eceff4",
+             "head2": "#d08770", "body2": "#ebcb8b"},
 }
 HIGHSCORE_FILE = "highscore.json"
 SETTINGS_FILE = "settings.json"
@@ -40,12 +43,28 @@ KEY_DIRS = {
     Qt.Key.Key_Right: (1, 0), Qt.Key.Key_D: (1, 0),
 }
 
+P1_KEY_DIRS = {
+    Qt.Key.Key_W: (0, -1),
+    Qt.Key.Key_A: (-1, 0),
+    Qt.Key.Key_S: (0, 1),
+    Qt.Key.Key_D: (1, 0),
+}
+
+P2_KEY_DIRS = {
+    Qt.Key.Key_Up: (0, -1),
+    Qt.Key.Key_Down: (0, 1),
+    Qt.Key.Key_Left: (-1, 0),
+    Qt.Key.Key_Right: (1, 0),
+}
+
 OPTIONS = [
     ("Difficulty", list(DIFFICULTIES)),
     ("Field", ["Small", "Medium", "Large"]),
     ("Obstacles", ["Off", "On"]),
+    ("Players", ["One", "Two"]),
     ("Theme", list(THEMES)),
 ]
+
 
 class Game(QWidget):
     def __init__(self):
@@ -71,6 +90,13 @@ class Game(QWidget):
         self.direction = (1, 0)
         self.pending = self.direction
         self.score = 0
+        self.two_player = bool(self.settings.get("two_player"))
+        if self.two_player:
+            self.snake2 = [(self.cols // 2 + 1 + i, self.rows // 2)
+                           for i in range(3)]
+            self.direction2 = (-1, 0)
+            self.pending2 = self.direction2
+            self.score2 = 0
         self.paused = False
         self.dead = False
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
@@ -79,18 +105,24 @@ class Game(QWidget):
         self.timer.start(self.step_ms)
 
     def _spawn_obstacles(self):
-        """Scatter static blocks away from the snake's starting area."""
+        """Scatter static blocks away from the starting areas."""
         if not self.settings.get("obstacles"):
             return set()
         safe = {(x, y)
                 for x in range(self.cols // 2 - 4, self.cols // 2 + 4)
                 for y in range(self.rows // 2 - 2, self.rows // 2 + 3)}
+        if self.two_player:
+            safe |= {(x, y)
+                     for x in range(self.cols // 2 + 1, self.cols // 2 + 5)
+                     for y in range(self.rows // 2 - 2, self.rows // 2 + 3)}
         free = [(x, y) for x in range(self.cols) for y in range(self.rows)
                 if (x, y) not in safe]
         return set(random.sample(free, min(OBSTACLE_COUNT, len(free))))
 
     def _spawn_food(self):
         taken = set(self.snake) | self.obstacles
+        if self.two_player:
+            taken |= set(self.snake2)
         free = [(x, y) for x in range(self.cols) for y in range(self.rows)
                 if (x, y) not in taken]
         return random.choice(free)
@@ -103,6 +135,8 @@ class Game(QWidget):
     def _option_value(self, name):
         if name == "Obstacles":
             return "On" if self.settings.get("obstacles") else "Off"
+        if name == "Players":
+            return "Two" if self.settings.get("two_player") else "One"
         if name == "Field":
             return self.settings.get("field", "Medium")
         values = dict(OPTIONS)[name]
@@ -111,11 +145,15 @@ class Game(QWidget):
     def _set_option(self, name, value):
         if name == "Obstacles":
             self.settings["obstacles"] = value == "On"
+        elif name == "Players":
+            self.settings["two_player"] = value == "Two"
         else:
             self.settings[name.lower()] = value
         _save_settings(self.settings)
         if name == "Field":
             self._apply_field()
+            self._reset()
+        elif name == "Players":
             self._reset()
 
     def _menu_key(self, key):
@@ -131,6 +169,7 @@ class Game(QWidget):
             self._set_option(name, nxt)
         elif key in (Qt.Key.Key_Space, Qt.Key.Key_Return):
             self.start_game()
+
     def start_game(self):
         """Leave the menu and begin a fresh round."""
         self._reset()
@@ -148,10 +187,20 @@ class Game(QWidget):
         elif key == Qt.Key.Key_Space:
             if not self.dead:
                 self.paused = not self.paused
+        elif self.two_player:
+            if key in P1_KEY_DIRS:
+                self._steer(P1_KEY_DIRS[key], "pending", self.direction)
+            elif key in P2_KEY_DIRS:
+                self._steer(P2_KEY_DIRS[key], "pending2", self.direction2)
         elif (direction := KEY_DIRS.get(key)) and (
                 direction[0] != -self.direction[0]
                 or direction[1] != -self.direction[1]):
             self.pending = direction
+
+    def _steer(self, direction, pending_attr, current):
+        """Set a pending direction when it is not a reversal."""
+        if direction[0] != -current[0] or direction[1] != -current[1]:
+            setattr(self, pending_attr, direction)
 
     def _tick(self):
         """Advance the game one step.
@@ -165,13 +214,28 @@ class Game(QWidget):
         hx, hy = self.snake[0]
         head = ((hx + self.direction[0]) % self.cols,
                 (hy + self.direction[1]) % self.rows)
+        head2 = None
+        if self.two_player:
+            self.direction2 = self.pending2
+            hx2, hy2 = self.snake2[0]
+            head2 = ((hx2 + self.direction2[0]) % self.cols,
+                     (hy2 + self.direction2[1]) % self.rows)
         if head in self.snake or head in self.obstacles:
             self.dead = True
             self.state = "over"
             self._save_best()
             self.update()
             return
+        if self.two_player and (head2 in self.snake2 or head2 in self.obstacles
+                                or head2 == head):
+            self.dead = True
+            self.state = "over"
+            self._save_best()
+            self.update()
+            return
         self.snake.insert(0, head)
+        if self.two_player:
+            self.snake2.insert(0, head2)
         if head == self.food:
             self.score += 1
             self.food = self._spawn_food()
@@ -179,12 +243,21 @@ class Game(QWidget):
                                  self.step_ms - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
+        if self.two_player:
+            if head2 == self.food:
+                self.score2 += 1
+                self.food = self._spawn_food()
+            else:
+                self.snake2.pop()
         self.update()
 
     def _save_best(self):
-        """Persist a beaten highscore."""
-        if self.score > self.best:
-            self.best = self.score
+        """Persist a beaten highscore of the winning player."""
+        score = max(self.score, self.score2) if self.two_player else self.score
+        if self.two_player and self.score == self.score2:
+            return
+        if score > self.best:
+            self.best = score
             try:
                 with open(HIGHSCORE_FILE, "w") as f:
                     json.dump({"best": self.best}, f)
@@ -204,20 +277,31 @@ class Game(QWidget):
         fx, fy = self.food
         p.setBrush(QColor(theme["food"]))
         p.drawRect(fx * CELL + 1, fy * CELL + 1, CELL - 2, CELL - 2)
-        p.setBrush(QColor(theme["head"]))
-        for i, (x, y) in enumerate(self.snake):
-            if i == 0:
-                p.setBrush(QColor(theme["head"]))
-            else:
-                p.setBrush(QColor(theme["body"]))
-            p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
+        self._paint_snake(p, self.snake, theme["head"], theme["body"])
+        if self.two_player:
+            self._paint_snake(p, self.snake2, theme["head2"], theme["body2"])
         p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
-        p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
+        if self.two_player:
+            p.drawText(8, 18, f"P1: {self.score}   P2: {self.score2}"
+                             f"   Best: {max(self.best, self.score, self.score2)}")
+        else:
+            p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
         if self.dead:
-            self._center_text(p, "Game over. Space: restart", theme["text"])
+            if self.two_player:
+                self._center_text(p, f"Game over. P1: {self.score}"
+                                     f"   P2: {self.score2}. Space: restart",
+                                 theme["text"])
+            else:
+                self._center_text(p, "Game over. Space: restart", theme["text"])
         elif self.paused:
             self._center_text(p, "Paused", theme["text"])
+
+    def _paint_snake(self, p, snake, head_color, body_color):
+        """Draw one snake, head in its own color and the rest in the body color."""
+        for i, (x, y) in enumerate(snake):
+            p.setBrush(QColor(head_color if i == 0 else body_color))
+            p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
 
     def _paint_menu(self, p, theme):
         p.setPen(QColor(theme["text"]))

@@ -16,7 +16,7 @@ from version import __version__
 
 CELL = 20
 COLS, ROWS = 30, 20
-W, H = COLS * CELL, ROWS * CELL
+FIELDS = {"Small": (20, 14), "Medium": (30, 20), "Large": (40, 26)}
 STEP_MS = 100
 MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
@@ -38,7 +38,8 @@ class Game(QWidget):
         self.settings = _load_settings()
         self.best = _load_best()
         self.setWindowTitle(f"Snake {__version__}")
-        self.setFixedSize(W, H)
+        self.cols, self.rows = FIELDS.get(self.settings.get("field"), (COLS, ROWS))
+        self.setFixedSize(self.cols * CELL, self.rows * CELL)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(STEP_MS)
@@ -49,7 +50,7 @@ class Game(QWidget):
 
         The snake list starts at the head so index 0 always reads as the head.
         """
-        self.snake = [(COLS // 2 - i, ROWS // 2) for i in range(3)]
+        self.snake = [(self.cols // 2 - i, self.rows // 2) for i in range(3)]
         self.direction = (1, 0)
         self.pending = self.direction
         self.score = 0
@@ -60,7 +61,7 @@ class Game(QWidget):
         self.timer.start(self.step_ms)
 
     def _spawn_food(self):
-        free = [(x, y) for x in range(COLS) for y in range(ROWS)
+        free = [(x, y) for x in range(self.cols) for y in range(self.rows)
                 if (x, y) not in self.snake]
         return random.choice(free)
 
@@ -86,7 +87,8 @@ class Game(QWidget):
             return
         self.direction = self.pending
         hx, hy = self.snake[0]
-        head = ((hx + self.direction[0]) % COLS, (hy + self.direction[1]) % ROWS)
+        head = ((hx + self.direction[0]) % self.cols,
+                (hy + self.direction[1]) % self.rows)
         if head in self.snake:
             self.dead = True
             self._save_best()

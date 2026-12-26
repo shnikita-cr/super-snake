@@ -40,6 +40,12 @@ KEY_DIRS = {
     Qt.Key.Key_Right: (1, 0), Qt.Key.Key_D: (1, 0),
 }
 
+OPTIONS = [
+    ("Difficulty", list(DIFFICULTIES)),
+    ("Field", ["Small", "Medium", "Large"]),
+    ("Obstacles", ["Off", "On"]),
+    ("Theme", list(THEMES)),
+]
 
 class Game(QWidget):
     def __init__(self):
@@ -47,6 +53,8 @@ class Game(QWidget):
         self.settings = _load_settings()
         self.best = _load_best()
         self.setWindowTitle(f"Snake {__version__}")
+        self.state = "ready"
+        self.option = 0
         self.cols, self.rows = FIELDS.get(self.settings.get("field"), (COLS, ROWS))
         self.setFixedSize(self.cols * CELL, self.rows * CELL)
         self.timer = QTimer(self)
@@ -87,10 +95,56 @@ class Game(QWidget):
                 if (x, y) not in taken]
         return random.choice(free)
 
+    def _apply_field(self):
+        """Apply the selected field size to the board and the window."""
+        self.cols, self.rows = FIELDS.get(self.settings.get("field"), (COLS, ROWS))
+        self.setFixedSize(self.cols * CELL, self.rows * CELL)
+
+    def _option_value(self, name):
+        if name == "Obstacles":
+            return "On" if self.settings.get("obstacles") else "Off"
+        if name == "Field":
+            return self.settings.get("field", "Medium")
+        values = dict(OPTIONS)[name]
+        return self.settings.get(name.lower(), values[0])
+
+    def _set_option(self, name, value):
+        if name == "Obstacles":
+            self.settings["obstacles"] = value == "On"
+        else:
+            self.settings[name.lower()] = value
+        _save_settings(self.settings)
+        if name == "Field":
+            self._apply_field()
+            self._reset()
+
+    def _menu_key(self, key):
+        if key == Qt.Key.Key_Up:
+            self.option = (self.option - 1) % len(OPTIONS)
+        elif key == Qt.Key.Key_Down:
+            self.option = (self.option + 1) % len(OPTIONS)
+        elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            name, values = OPTIONS[self.option]
+            current = self._option_value(name)
+            delta = -1 if key == Qt.Key.Key_Left else 1
+            nxt = values[(values.index(current) + delta) % len(values)]
+            self._set_option(name, nxt)
+        elif key in (Qt.Key.Key_Space, Qt.Key.Key_Return):
+            self.start_game()
+    def start_game(self):
+        """Leave the menu and begin a fresh round."""
+        self._reset()
+        self.state = "playing"
+
     def keyPressEvent(self, event):
         key = event.key()
         if key in (Qt.Key.Key_Q, Qt.Key.Key_Escape):
             self.close()
+        elif self.state == "ready":
+            self._menu_key(key)
+        elif self.state == "over":
+            if key in (Qt.Key.Key_Space, Qt.Key.Key_Return):
+                self.state = "ready"
         elif key == Qt.Key.Key_Space:
             if not self.dead:
                 self.paused = not self.paused
@@ -104,7 +158,7 @@ class Game(QWidget):
 
         Modulo wrap keeps the head inside the field, so the board is infinite.
         """
-        if self.paused or self.dead:
+        if self.state != "playing" or self.paused or self.dead:
             self.update()
             return
         self.direction = self.pending
@@ -113,6 +167,7 @@ class Game(QWidget):
                 (hy + self.direction[1]) % self.rows)
         if head in self.snake or head in self.obstacles:
             self.dead = True
+            self.state = "over"
             self._save_best()
             self.update()
             return
@@ -140,6 +195,9 @@ class Game(QWidget):
         theme = THEMES.get(self.settings.get("theme"), THEMES["Mocha"])
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(theme["bg"]))
+        if self.state == "ready":
+            self._paint_menu(p, theme)
+            return
         p.setBrush(QColor(theme["obstacle"]))
         for x, y in self.obstacles:
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
@@ -161,14 +219,34 @@ class Game(QWidget):
         elif self.paused:
             self._center_text(p, "Paused", theme["text"])
 
+    def _paint_menu(self, p, theme):
+        p.setPen(QColor(theme["text"]))
+        p.setFont(QFont("Menlo", 22, QFont.Weight.Bold))
+        p.drawText(0, 60, self.width(), 40,
+                   Qt.AlignmentFlag.AlignCenter, "SNAKE")
+        y = self.height() // 2 - 40
+        for i, (name, _values) in enumerate(OPTIONS):
+            font = QFont("Menlo", 13,
+                         QFont.Weight.Bold if i == self.option else QFont.Weight.Normal)
+            p.setFont(font)
+            prefix = "> " if i == self.option else "  "
+            p.drawText(0, y + i * 30, self.width(), 24,
+                       Qt.AlignmentFlag.AlignCenter,
+                       prefix + f"{name}: {self._option_value(name)}")
+        p.setFont(QFont("Menlo", 11))
+        p.drawText(0, self.height() - 50, self.width(), 20,
+                   Qt.AlignmentFlag.AlignCenter,
+                   "Up/Down: choose   Left/Right: change   Space: start")
+
     def _center_text(self, p, text, color):
         p.setPen(QColor(color))
         p.setFont(QFont("Menlo", 18, QFont.Weight.Bold))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, text)
 
     def keyReleaseEvent(self, event):
-        """Start a new game when Space or Enter arrives after death."""
+        """Return to the menu when Space or Enter arrives after death."""
         if self.dead and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return):
+            self.state = "ready"
             self._reset()
         else:
             super().keyReleaseEvent(event)

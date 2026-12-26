@@ -33,8 +33,10 @@ def qapp():
 
 @pytest.fixture
 def game(qapp):
-    """Build a Game with its timer stopped so tests drive _tick manually."""
+    """Build a started Game with its timer stopped so tests drive _tick."""
     instance = Game()
+    instance.timer.stop()
+    instance.start_game()
     instance.timer.stop()
     yield instance
     instance.close()
@@ -150,6 +152,8 @@ def test_obstacles_spawn_away_from_start_and_kill(qapp, tmp_path, monkeypatch):
     snake_gui._save_settings({"obstacles": True})
     game = Game()
     game.timer.stop()
+    game.start_game()
+    game.timer.stop()
     assert len(game.obstacles) == snake_gui.OBSTACLE_COUNT
     start = {(x, y) for x in range(game.cols // 2 - 4, game.cols // 2 + 4)
              for y in range(game.rows // 2 - 2, game.rows // 2 + 3)}
@@ -179,4 +183,37 @@ def test_theme_selects_palette(qapp, tmp_path, monkeypatch):
     game = Game()
     game.timer.stop()
     assert "theme" not in game.settings
+    game.close()
+
+
+def test_menu_navigates_and_starts(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    game = Game()
+    game.timer.stop()
+    assert game.state == "ready"
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Down))
+    assert game.option == 1
+    assert game._option_value("Field") == "Medium"
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Right))
+    assert game.settings["field"] == "Large"
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.state == "playing"
+    assert game.dead is False
+    game.close()
+
+
+def test_death_returns_to_menu(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    game = Game()
+    game.timer.stop()
+    game.start_game()
+    game.timer.stop()
+    game.snake = [(5, 5), (5, 6), (5, 7)]
+    game.direction = (0, 1)
+    game.pending = (0, 1)
+    game._tick()
+    assert game.state == "over"
+    game.keyReleaseEvent(FakeKeyEvent(Qt.Key.Key_Space))
+    assert game.state == "ready"
+    assert game.score == 0
     game.close()

@@ -62,13 +62,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --group build
       - name: Build desktop binary
-        run: |
-          uv run --frozen --group build pyinstaller \
-            --onefile \
-            --windowed \
-            --name snake \
-            --add-data "src/snake:snake" \
-            src/snake/snake_gui.py
+        run: uv run --frozen --group build pyinstaller --onefile --windowed --name snake --add-data "src/snake;snake" src/snake/snake_gui.py
       - name: Archive binary
         shell: bash
         run: |

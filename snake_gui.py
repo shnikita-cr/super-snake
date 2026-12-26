@@ -53,6 +53,7 @@ class Game(QWidget):
         self.settings = _load_settings()
         self.best = _load_best()
         self.setWindowTitle(f"Snake {__version__}")
+        self.current_ms = STEP_MS
         self.state = "ready"
         self.option = 0
         self.cols, self.rows = FIELDS.get(self.settings.get("field"), (COLS, ROWS))
@@ -73,10 +74,16 @@ class Game(QWidget):
         self.score = 0
         self.paused = False
         self.dead = False
+        self.best_at_start = self.best
         self.step_ms = DIFFICULTIES.get(self.settings.get("difficulty"), STEP_MS)
         self.obstacles = self._spawn_obstacles()
         self.food = self._spawn_food()
-        self.timer.start(self.step_ms)
+        self._restart_timer(self.step_ms)
+
+    def _restart_timer(self, interval_ms):
+        """Restart the tick timer and record the new interval."""
+        self.current_ms = interval_ms
+        self.timer.start(interval_ms)
 
     def _spawn_obstacles(self):
         """Scatter static blocks away from the snake's starting area."""
@@ -175,8 +182,8 @@ class Game(QWidget):
         if head == self.food:
             self.score += 1
             self.food = self._spawn_food()
-            self.timer.start(max(MIN_STEP_MS,
-                                 self.step_ms - self.score * STEP_MS_DECREMENT))
+            self._restart_timer(max(MIN_STEP_MS,
+                                   self.step_ms - self.score * STEP_MS_DECREMENT))
         else:
             self.snake.pop()
         self.update()
@@ -190,6 +197,10 @@ class Game(QWidget):
                     json.dump({"best": self.best}, f)
             except OSError:
                 pass
+
+    def speed_level(self):
+        """Compute the speed level based on how many decrements have occurred."""
+        return (self.step_ms - self.current_ms) // STEP_MS_DECREMENT
 
     def paintEvent(self, _):
         theme = THEMES.get(self.settings.get("theme"), THEMES["Mocha"])
@@ -213,7 +224,11 @@ class Game(QWidget):
             p.drawRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2)
         p.setPen(QColor(theme["text"]))
         p.setFont(QFont("Menlo", 12))
-        p.drawText(8, 18, f"Score: {self.score}   Best: {max(self.best, self.score)}")
+        hud = f"Score: {self.score}   Best: {max(self.best, self.score)}   Lv {self.speed_level()}"
+        p.drawText(8, 18, hud)
+        if self.score > self.best_at_start and self.score > 0:
+            p.setPen(QColor(theme["food"]))
+            p.drawText(8 + p.fontMetrics().horizontalAdvance(hud), 18, "  NEW BEST!")
         if self.dead:
             self._center_text(p, "Game over. Space: restart", theme["text"])
         elif self.paused:

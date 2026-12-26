@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
 import snake_gui
-from snake_gui import COLS, Game
+from snake_gui import Game
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +55,7 @@ def test_rejects_reversal_but_accepts_turn(game):
 
 
 def test_wraps_through_edge(game):
-    game.snake = [(COLS - 1, 5), (COLS - 2, 5), (COLS - 3, 5)]
+    game.snake = [(game.cols - 1, 5), (game.cols - 2, 5), (game.cols - 3, 5)]
     game.food = (1, 1)
     game._tick()
     assert game.snake[0] == (0, 5)
@@ -126,4 +126,20 @@ def test_difficulty_sets_step_interval(qapp, tmp_path, monkeypatch):
     game = Game()
     game.timer.stop()
     assert game.step_ms == snake_gui.STEP_MS
+    game.close()
+
+
+def test_field_size_changes_board(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui._save_settings({"field": "Small"})
+    game = Game()
+    game.timer.stop()
+    assert (game.cols, game.rows) == snake_gui.FIELDS["Small"]
+    assert game.width() == game.cols * snake_gui.CELL
+    assert game.height() == game.rows * snake_gui.CELL
+    game.close()
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
+    game = Game()
+    game.timer.stop()
+    assert (game.cols, game.rows) == snake_gui.FIELDS["Medium"]
     game.close()

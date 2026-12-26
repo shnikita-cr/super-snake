@@ -21,6 +21,7 @@ STEP_MS = 100
 MIN_STEP_MS = 40
 STEP_MS_DECREMENT = 5
 HIGHSCORE_FILE = "highscore.json"
+SETTINGS_FILE = "settings.json"
 
 KEY_DIRS = {
     Qt.Key.Key_Up: (0, -1), Qt.Key.Key_W: (0, -1),
@@ -33,6 +34,7 @@ KEY_DIRS = {
 class Game(QWidget):
     def __init__(self):
         super().__init__()
+        self.settings = _load_settings()
         self.best = _load_best()
         self.setWindowTitle(f"Snake {__version__}")
         self.setFixedSize(W, H)
@@ -136,6 +138,25 @@ class Game(QWidget):
             self._reset()
         else:
             super().keyReleaseEvent(event)
+
+
+def _load_settings():
+    """Read settings.json, treating a missing or corrupt file as empty."""
+    try:
+        with open(SETTINGS_FILE) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_settings(settings):
+    """Write the settings dict, ignoring filesystem errors."""
+    try:
+        with open(SETTINGS_FILE, "w") as f:
+            json.dump(settings, f)
+    except OSError:
+        pass
 
 
 def _load_best():

@@ -12,6 +12,7 @@ web = [
     "pygame-ce>=2.5.9",
     "pygbag>=0.9.3",
 ]
+build = ["pyinstaller>=6.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -22,3 +23,5 @@ where = ["src"]
 
 [tool.setuptools_scm]
 fallback_version = "0.1.0"
+version_scheme = "only-version"
+local_scheme = "no-local-version"

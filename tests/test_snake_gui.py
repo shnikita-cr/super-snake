@@ -251,3 +251,77 @@ def test_no_bonus_when_chance_zero(game, monkeypatch):
     game._tick()
     assert game.bonus is None
     assert game.bonus_ticks == 0
+
+
+def _two_player_game(qapp, tmp_path, monkeypatch):
+    """Build a started Game with two players and its timer stopped."""
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui._save_settings({"two_player": True})
+    game = Game()
+    game.timer.stop()
+    game.start_game()
+    game.timer.stop()
+    return game
+
+
+def test_two_player_creates_second_snake(qapp, tmp_path, monkeypatch):
+    game = _two_player_game(qapp, tmp_path, monkeypatch)
+    assert game.two_player is True
+    assert game.snake2 is not None
+    assert len(game.snake2) == 3
+    assert game.score2 == 0
+    head = game.snake2[0]
+    game._tick()
+    assert game.snake2[0] == (head[0] - 1, head[1])
+    game.close()
+
+
+def test_two_player_wasd_does_not_steer_player2(qapp, tmp_path, monkeypatch):
+    game = _two_player_game(qapp, tmp_path, monkeypatch)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_W))
+    assert game.pending2 == (-1, 0)
+    game.close()
+
+
+def test_two_player_arrows_do_not_steer_player1(qapp, tmp_path, monkeypatch):
+    game = _two_player_game(qapp, tmp_path, monkeypatch)
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Up))
+    assert game.pending == (1, 0)
+    game.close()
+
+
+def test_two_player_head_to_head_kills(qapp, tmp_path, monkeypatch):
+    game = _two_player_game(qapp, tmp_path, monkeypatch)
+    game.snake = [(10, 10), (9, 10), (8, 10)]
+    game.snake2 = [(12, 10), (13, 10), (14, 10)]
+    game.direction = (1, 0)
+    game.pending = (1, 0)
+    game.direction2 = (-1, 0)
+    game.pending2 = (-1, 0)
+    game._tick()
+    assert game.dead is True
+    assert game.state == "over"
+    game.close()
+
+
+def test_two_player_scores_are_independent(qapp, tmp_path, monkeypatch):
+    game = _two_player_game(qapp, tmp_path, monkeypatch)
+    game.snake = [(10, 10), (9, 10), (8, 10)]
+    game.snake2 = [(12, 12), (13, 12), (14, 12)]
+    game.food = (11, 12)
+    game._tick()
+    assert game.score == 0
+    assert game.score2 == 1
+    game.close()
+
+
+def test_two_player_menu_option_toggles(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    game = Game()
+    game.timer.stop()
+    assert game._option_value("Players") == "One"
+    game.option = 3
+    game.keyPressEvent(FakeKeyEvent(Qt.Key.Key_Right))
+    assert game.settings["two_player"] is True
+    assert game._option_value("Players") == "Two"
+    game.close()

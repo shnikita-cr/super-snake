@@ -130,7 +130,8 @@ class Engine:
             self.dead = True
             return "death"
         if self.two_player and (head2 in self.snake2 or head2 in self.obstacles
-                                or head2 == head):
+                                or head2 == head or head2 in self.snake
+                                or head in self.snake2):
             self.dead = True
             return "death"
         self.snake.insert(0, head)

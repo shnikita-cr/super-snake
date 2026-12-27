@@ -75,13 +75,16 @@ jobs:
             --onefile \
             --windowed \
             --name snake \
+            --paths src \
             --add-data "src/snake${sep}snake" \
+            --hidden-import "snake" \
+            --hidden-import "snake.snake_gui" \
             --hidden-import "snake.engine_core" \
             --hidden-import "snake.engine_data" \
             --hidden-import "snake.engine_store" \
             --hidden-import "snake.version" \
             --hidden-import "PyQt6.sip" \
-            src/snake/snake_gui.py
+            run_snake.py
       - name: Archive binary
         shell: bash
         run: |

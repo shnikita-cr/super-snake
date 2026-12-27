@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.0.4 (2026-12-27)
+
+### Bug Fixes
+
+- Align web and release builds
+  ([`bd572cc`](https://github.com/shnikita-cr/super-snake/commit/bd572cc7ac555cca34dcf233446350c36d756b88))
+
+- Keep web return in the browser loop and add sound
+  ([`bd572cc`](https://github.com/shnikita-cr/super-snake/commit/bd572cc7ac555cca34dcf233446350c36d756b88))
+
+- Preserve saved theme names
+  ([`bd572cc`](https://github.com/shnikita-cr/super-snake/commit/bd572cc7ac555cca34dcf233446350c36d756b88))
+
+- Shrink desktop release binaries
+  ([`bd572cc`](https://github.com/shnikita-cr/super-snake/commit/bd572cc7ac555cca34dcf233446350c36d756b88))
+
+
 ## v1.0.3 (2026-12-27)
 
 ### Bug Fixes

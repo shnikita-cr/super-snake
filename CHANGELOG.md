@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.0.3 (2026-12-27)
+
+### Bug Fixes
+
+- Check if release exists before creating
+  ([`f838035`](https://github.com/shnikita-cr/super-snake/commit/f8380356a71cbfc101e66c6cf5422d2f227e17b6))
+
+
 ## v1.0.2 (2026-12-27)
 
 ### Bug Fixes

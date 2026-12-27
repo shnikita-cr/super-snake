@@ -180,10 +180,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ needs.release.outputs.version }}" \
-            --target "${{ github.sha }}" \
-            --generate-notes \
-            --title "Release v${{ needs.release.outputs.version }}"
+          if ! gh release view "v${{ needs.release.outputs.version }}" >/dev/null 2>&1; then
+            gh release create "v${{ needs.release.outputs.version }}" \
+              --target "${{ github.sha }}" \
+              --generate-notes \
+              --title "Release v${{ needs.release.outputs.version }}"
+          fi
       - name: Upload artifacts
         env:
           GH_TOKEN: ${{ github.token }}

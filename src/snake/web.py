@@ -111,7 +111,7 @@ class Menu:
 
 
 class Game:
-    """Owns the game state and renders one frame per tick."""
+    """Owns the game state and renders browser frames at the configured rate."""
 
     def __init__(self):
         pygame.init()
@@ -123,6 +123,7 @@ class Game:
         self.menu = Menu(self)
         self.state = "menu"
         self.clock = pygame.time.Clock()
+        self.next_step_ms = 0
         self.font = pygame.font.Font(None, 24)
         self.best = 0
         entries = _load_leaderboard()
@@ -132,6 +133,7 @@ class Game:
     def start_round(self):
         """Reset the field with the chosen options and start playing."""
         self.engine = Engine(self.settings, self.best)
+        self.next_step_ms = 0
         self.cols, self.rows = self.engine.cols, self.engine.rows
         self.screen = pygame.display.set_mode((self.cols * CELL, self.rows * CELL))
         self.state = "playing"
@@ -203,16 +205,20 @@ class Game:
                     elif (direction := KEY_DIRS.get(event.key)):
                         self.engine.steer(direction)
             if self.state == "playing":
-                event_name = self.engine.tick()
-                if event_name == "death":
-                    self.state = "over"
-                    self._record()
+                frame_ms = self.clock.tick(60)
+                self.next_step_ms -= frame_ms
+                while self.next_step_ms <= 0:
+                    event_name = self.engine.tick()
+                    self.next_step_ms += self.engine.current_ms
+                    if event_name == "death":
+                        self.state = "over"
+                        self._record()
+                        break
             if self.state == "menu":
                 self.menu.draw(self.screen, THEMES[self.settings["theme"]])
             else:
                 self._draw()
             pygame.display.flip()
-            self.clock.tick(60)
             await asyncio.sleep(0)
 
 

@@ -3,11 +3,15 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / ".github"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import web_build
+
+pytest.importorskip("pygame", reason="web tests need pygame-ce")
 
 from snake import web
 

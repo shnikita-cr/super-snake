@@ -24,6 +24,7 @@ from .engine_data import (
     ROWS,
     SETTINGS_FILE,
     STEP_MS,
+    THEME_ALIASES,
     THEMES,
 )
 from .engine_store import load_best, load_settings, save_best, save_settings
@@ -222,7 +223,9 @@ class Game(QWidget):
         return self.engine.speed_level()
 
     def paintEvent(self, _):
-        theme = THEMES.get(self.settings.get("theme"), THEMES["Mocha"])
+        theme_name = THEME_ALIASES.get(self.settings.get("theme"),
+                                       self.settings.get("theme"))
+        theme = THEMES.get(theme_name, THEMES["Dark"])
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(theme["bg"]))
         if self.state == "ready":

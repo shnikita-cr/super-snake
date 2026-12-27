@@ -60,6 +60,56 @@ async def _sleep_once(_delay):
     raise RuntimeError("frame completed")
 
 
+def test_m_key_toggles_muted_and_preserves_browser_loop(monkeypatch):
+    game = MagicMock()
+    game.state = "playing"
+    game.engine.dead = False
+    game.next_step_ms = 100
+    game.clock.tick.return_value = 0
+    game.settings = {"muted": False}
+    events = [MagicMock(type=web.pygame.KEYDOWN, key=web.pygame.K_m)]
+    monkeypatch.setattr(web.pygame, "event", MagicMock(get=lambda: events))
+    monkeypatch.setattr(web.pygame, "display", MagicMock())
+    monkeypatch.setattr(web.asyncio, "sleep", _sleep_once)
+
+    async def run_frame():
+        with pytest.raises(RuntimeError, match="frame completed"):
+            await web.Game.run(game)
+
+    asyncio.run(run_frame())
+    assert game.settings["muted"] is True
+    game.quit.assert_not_called()
+
+
+def test_eat_and_death_events_play_sounds(monkeypatch):
+    game = MagicMock()
+    game.state = "playing"
+    game.next_step_ms = 0
+    game.engine.current_ms = 100
+    game.engine.tick.side_effect = ["eat", "death"]
+    game.clock.tick.side_effect = [100, 0]
+    monkeypatch.setattr(web.pygame, "event", MagicMock(get=list))
+    monkeypatch.setattr(web.pygame, "display", MagicMock())
+    monkeypatch.setattr(web.asyncio, "sleep", _sleep_once)
+
+    async def run_frames():
+        with pytest.raises(RuntimeError, match="frame completed"):
+            await web.Game.run(game)
+
+    asyncio.run(run_frames())
+    game._play_sound.assert_any_call("eat")
+    game._play_sound.assert_any_call("death")
+    game._record.assert_called_once_with()
+
+
+def test_muted_setting_prevents_sound_playback(monkeypatch):
+    game = MagicMock()
+    game.settings = {"muted": True}
+    monkeypatch.setattr(web, "_tone", lambda *_args: MagicMock())
+    web.Game._play_sound(game, "eat")
+    game.eat_sound.play.assert_not_called()
+
+
 def test_web_tick_uses_engine_interval(monkeypatch):
     game = MagicMock()
     game.state = "playing"

@@ -13,7 +13,6 @@ TEMPLATE = """<html><head>
     <style>
         canvas.emscripten { width: 100%; height: 100%; margin: 0 auto; }
     </style>
-    <script src="{{cookiecutter.cdn}}/browserfs.min.js"></script>
 </head></html>"""
 
 
@@ -25,6 +24,6 @@ def test_game_page_hands_canvas_layout_to_the_page(monkeypatch):
     )
     page = pages_build.game_page()
     assert "user_canvas_managed : 1," in page
-    assert "browserfs" not in page
+    assert "BrowserFS" not in page
     assert "canvas.emscripten { width: auto; height: auto; margin: auto;" in page
     assert "max-width: 100vw; max-height: 100vh;" in page

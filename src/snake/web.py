@@ -7,14 +7,16 @@ browser.
 """
 import asyncio
 import json
-import sys
+import struct
 
 import pygame
 
 from .engine_core import Engine
 from .engine_data import (
     CELL,
+    DEFAULT_THEME,
     OPTIONS,
+    THEME_ALIASES,
     THEMES,
 )
 
@@ -36,6 +38,18 @@ P2_KEY_DIRS = {
     pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1),
     pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0),
 }
+
+
+def _tone(freq_hz, duration_ms, volume=0.3):
+    """Create a playable square-wave tone without an external audio asset."""
+    sample_rate = 44100
+    samples = int(sample_rate * duration_ms / 1000)
+    frames = bytearray()
+    for i in range(samples):
+        t = i / sample_rate
+        sample = int(32767 * volume * (1 if (t * freq_hz) % 1 < 0.5 else -1))
+        frames.extend(struct.pack("<h", sample))
+    return pygame.mixer.Sound(buffer=bytes(frames))
 
 
 def _load_leaderboard():
@@ -114,7 +128,7 @@ class Menu:
             text = font.render(prefix + f"{name}: {self.value(name)}", True,
                               pygame.Color(theme["text"]))
             surface.blit(text, text.get_rect(center=(surface.get_width() // 2, y + i * 34)))
-        tip = hint.render("Up/Down: choose   Left/Right: change   Enter: start",
+        tip = hint.render("Up/Down: choose   Left/Right: change   Enter: start   M: mute",
                           True, pygame.Color(theme["text"]))
         surface.blit(tip, tip.get_rect(center=(surface.get_width() // 2,
                                                surface.get_height() - 40)))
@@ -125,11 +139,14 @@ class Game:
 
     def __init__(self):
         pygame.init()
+        pygame.mixer.init()
+        self.eat_sound = _tone(880, 60)
+        self.death_sound = _tone(110, 300)
         self.screen = pygame.display.set_mode((30 * CELL, 20 * CELL))
         pygame.display.set_caption("Super Snake")
         self.settings = {"difficulty": "Normal", "field": "Medium",
-                        "obstacles": False, "theme": "Mocha",
-                        "view_3d": False, "two_player": False}
+                        "obstacles": False, "theme": DEFAULT_THEME,
+                        "view_3d": False, "two_player": False, "muted": False}
         self.menu = Menu(self)
         self.state = "menu"
         self.clock = pygame.time.Clock()
@@ -147,6 +164,11 @@ class Game:
         self.cols, self.rows = self.engine.cols, self.engine.rows
         self.screen = pygame.display.set_mode((self.cols * CELL, self.rows * CELL))
         self.state = "playing"
+
+    def _play_sound(self, name):
+        """Play a generated sound effect unless mute is enabled."""
+        if not self.settings.get("muted"):
+            getattr(self, f"{name}_sound").play()
 
     def _record(self):
         """Append the score to the leaderboard and keep the top ten."""
@@ -176,7 +198,8 @@ class Game:
 
     def _draw(self):
         """Render the current state onto the screen."""
-        theme = THEMES.get(self.settings["theme"], THEMES["Mocha"])
+        theme_name = THEME_ALIASES.get(self.settings["theme"], self.settings["theme"])
+        theme = THEMES.get(theme_name, THEMES[DEFAULT_THEME])
         engine = self.engine
         self.screen.fill(pygame.Color(theme["bg"]))
         if self.settings["view_3d"]:
@@ -188,6 +211,8 @@ class Game:
                    f"   Best: {max(self.best, engine.score, engine.score2)}")
         else:
             hud = f"Score: {engine.score}   Best: {max(self.best, engine.score)}"
+        if self.settings.get("muted"):
+            hud += "   Muted"
         text = self.font.render(hud, True, pygame.Color(theme["text"]))
         self.screen.blit(text, (8, 8))
         if engine.dead:
@@ -278,18 +303,14 @@ class Game:
         """Main loop: handle events, tick the game, draw, yield to the browser."""
         while True:
             for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    pygame.quit()
-                    sys.exit()
                 if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_q:
-                        pygame.quit()
-                        sys.exit()
                     if self.state == "menu":
                         self.menu.handle(event)
                     elif self.state == "over":
                         if event.key in (pygame.K_RETURN, pygame.K_SPACE):
                             self.state = "menu"
+                    elif event.key == pygame.K_m:
+                        self.settings["muted"] = not self.settings.get("muted", False)
                     elif event.key == pygame.K_SPACE:
                         if not self.engine.dead:
                             self.engine.paused = not self.engine.paused
@@ -303,10 +324,14 @@ class Game:
                     self.next_step_ms += self.engine.current_ms
                     if event_name == "death":
                         self.state = "over"
+                        self._play_sound("death")
                         self._record()
                         break
+                    elif event_name == "eat":
+                        self._play_sound("eat")
             if self.state == "menu":
-                self.menu.draw(self.screen, THEMES[self.settings["theme"]])
+                theme_name = THEME_ALIASES.get(self.settings["theme"], self.settings["theme"])
+                self.menu.draw(self.screen, THEMES.get(theme_name, THEMES[DEFAULT_THEME]))
             else:
                 self._draw()
             pygame.display.flip()

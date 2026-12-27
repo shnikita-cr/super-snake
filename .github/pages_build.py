@@ -155,7 +155,10 @@ def game_page() -> str:
     # Hide the xterm measuring div that extends 50000px and causes horizontal scroll
     text = text.replace(
         '</head>',
-        '<style>.xterm-rows > div:nth-child(1) { display: none !important; }</style>\n</head>'
+        '<style>'
+        '.xterm-rows > div:nth-child(1) { display: none !important; }'
+        '#infobox { color: #d7dde4; background: #1c232b; border: 1px solid #2a323b; }'
+        '</style>\n</head>'
     )
     # pygbag 0.9.3 only substitutes its own cookiecutter keys, so the page
     # keeps raw placeholders.  Fill the ones the runtime actually uses.

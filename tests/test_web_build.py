@@ -76,3 +76,44 @@ def test_web_tick_uses_engine_interval(monkeypatch):
 
     asyncio.run(run_frame())
     game.engine.tick.assert_called_once_with()
+
+
+def test_steer_single_player_uses_wasd_and_arrows():
+    game = MagicMock()
+    game.engine.two_player = False
+    web.Game._steer(game, web.pygame.K_w)
+    game.engine.steer.assert_called_once_with((0, -1))
+    web.Game._steer(game, web.pygame.K_UP)
+    game.engine.steer.assert_called_with((0, -1))
+
+
+def test_steer_two_player_separates_players():
+    game = MagicMock()
+    game.engine.two_player = True
+    web.Game._steer(game, web.pygame.K_w)
+    game.engine.steer.assert_called_once_with((0, -1))
+    web.Game._steer(game, web.pygame.K_UP)
+    game.engine.steer2.assert_called_once_with((0, -1))
+    game.engine.steer.assert_called_once_with((0, -1))
+
+
+def test_draw_3d_uses_block_helpers(monkeypatch):
+    game = MagicMock()
+    game.settings = {"view_3d": True, "theme": "Mocha"}
+    game.best = 0
+    game.engine.cols = 30
+    game.engine.rows = 20
+    game.engine.obstacles = set()
+    game.engine.food = (5, 5)
+    game.engine.bonus = None
+    game.engine.snake = [(10, 10), (9, 10)]
+    game.engine.score = 0
+    game.engine.score2 = 0
+    game.engine.two_player = False
+    game.screen.get_width.return_value = 600
+    game.screen.get_height.return_value = 400
+    monkeypatch.setattr(web.pygame, "draw", MagicMock())
+    monkeypatch.setattr(web.pygame, "Color", lambda c: MagicMock())
+    web.Game._draw(game)
+    game._draw_board_3d.assert_called_once()
+    game._draw_board_2d.assert_not_called()

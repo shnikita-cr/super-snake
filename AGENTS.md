@@ -28,6 +28,6 @@ Environment, checks, and Git
   2. Check changed files for forbidden words and symbols (grep).
 - Git rules:
   - Local operations (fetch, pull, commit) are allowed during work, but warn before operations that change the repository state.
-  - Commit format: Conventional Commits (type: short description), atomic by meaning.
-  - The main branch (main) is protected: direct pushes to it are forbidden. Do all work in separate branches (feat/..., fix/...).
+  - Commit format: Conventional Commits (type: short description), atomic by meaning. Types: `feat` (minor version), `fix` (patch version), `feat!:` or `BREAKING CHANGE:` (major version).
+  - Separate tasks require separate branches (feat/..., fix/...). The main branch (main) is protected: direct pushes to it are forbidden.
   - Sending changes to a remote server (push) and any actions on the code hosting platform (including creating a PR) happen only on a direct request or explicit permission.

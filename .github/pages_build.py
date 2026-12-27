@@ -140,7 +140,8 @@ def game_page() -> str:
 
     The template includes a broken BrowserFS URL that prevents the game
     from starting.  Remove the script, fix the page background colors,
-    and hide the xterm measuring div that causes horizontal scrolling.
+    hide the xterm measuring div that causes horizontal scrolling, and
+    stop the pygbag runtime from stretching the canvas over the viewport.
     """
     resp = urllib.request.urlopen("https://pygame-web.github.io/cdn/0.9.3/default.tmpl")
     text = resp.read().decode("utf-8")
@@ -152,12 +153,17 @@ def game_page() -> str:
         'platform.document.body.style.background = "#7f7f7f"',
         'platform.document.body.style.background = "#1e1e2e"'
     )
+    # pygbag resizes the canvas to fill the viewport on every resize event.
+    # The flag leaves canvas layout to the page stylesheet below.
+    text = text.replace("user_canvas_managed : 0,", "user_canvas_managed : 1,")
     # Hide the xterm measuring div that extends 50000px and causes horizontal scroll
     text = text.replace(
         '</head>',
         '<style>'
         '.xterm-rows > div:nth-child(1) { display: none !important; }'
         '#infobox { color: #d7dde4; background: #1c232b; border: 1px solid #2a323b; }'
+        'canvas.emscripten { width: auto; height: auto; margin: auto;'
+        ' max-width: 100vw; max-height: 100vh; }'
         '</style>\n</head>'
     )
     # pygbag 0.9.3 only substitutes its own cookiecutter keys, so the page

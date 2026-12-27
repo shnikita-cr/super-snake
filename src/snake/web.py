@@ -14,7 +14,9 @@ import pygame
 from .engine_core import Engine
 from .engine_data import (
     CELL,
+    DEFAULT_THEME,
     OPTIONS,
+    THEME_ALIASES,
     THEMES,
 )
 
@@ -128,7 +130,7 @@ class Game:
         self.screen = pygame.display.set_mode((30 * CELL, 20 * CELL))
         pygame.display.set_caption("Super Snake")
         self.settings = {"difficulty": "Normal", "field": "Medium",
-                        "obstacles": False, "theme": "Mocha",
+                        "obstacles": False, "theme": DEFAULT_THEME,
                         "view_3d": False, "two_player": False}
         self.menu = Menu(self)
         self.state = "menu"
@@ -176,7 +178,8 @@ class Game:
 
     def _draw(self):
         """Render the current state onto the screen."""
-        theme = THEMES.get(self.settings["theme"], THEMES["Mocha"])
+        theme_name = THEME_ALIASES.get(self.settings["theme"], self.settings["theme"])
+        theme = THEMES.get(theme_name, THEMES[DEFAULT_THEME])
         engine = self.engine
         self.screen.fill(pygame.Color(theme["bg"]))
         if self.settings["view_3d"]:
@@ -306,7 +309,8 @@ class Game:
                         self._record()
                         break
             if self.state == "menu":
-                self.menu.draw(self.screen, THEMES[self.settings["theme"]])
+                theme_name = THEME_ALIASES.get(self.settings["theme"], self.settings["theme"])
+                self.menu.draw(self.screen, THEMES.get(theme_name, THEMES[DEFAULT_THEME]))
             else:
                 self._draw()
             pygame.display.flip()

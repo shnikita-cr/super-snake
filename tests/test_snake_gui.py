@@ -214,15 +214,25 @@ def test_no_obstacles_by_default(game):
 
 def test_theme_selects_palette(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    snake_gui.save_settings({"theme": "Nord"}, snake_gui.SETTINGS_FILE)
+    snake_gui.save_settings({"theme": "Arctic"}, snake_gui.SETTINGS_FILE)
     game = Game()
     game.timer.stop()
-    assert game.settings["theme"] == "Nord"
+    assert game.settings["theme"] == "Arctic"
     game.close()
     monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "missing.json"))
     game = Game()
     game.timer.stop()
     assert "theme" not in game.settings
+    game.close()
+
+
+def test_saved_theme_alias_uses_new_palette(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(snake_gui, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    snake_gui.save_settings({"theme": "Nord"}, snake_gui.SETTINGS_FILE)
+    game = Game()
+    game.timer.stop()
+    assert game.settings["theme"] == "Nord"
+    assert game.paintEvent.__self__.settings["theme"] == "Nord"
     game.close()
 
 

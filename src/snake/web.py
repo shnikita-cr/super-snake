@@ -27,6 +27,16 @@ KEY_DIRS = {
     pygame.K_RIGHT: (1, 0), pygame.K_d: (1, 0),
 }
 
+P1_KEY_DIRS = {
+    pygame.K_w: (0, -1), pygame.K_a: (-1, 0),
+    pygame.K_s: (0, 1), pygame.K_d: (1, 0),
+}
+
+P2_KEY_DIRS = {
+    pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1),
+    pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0),
+}
+
 
 def _load_leaderboard():
     """Read the local leaderboard, treating a missing entry as empty."""
@@ -150,11 +160,49 @@ class Game:
         _save_leaderboard(entries)
         self.best = max(e["score"] for e in entries)
 
+    def _steer(self, key):
+        """Send the key direction to the snake it belongs to.
+
+        In two-player mode WASD steers the first snake and the arrows the
+        second, matching the desktop edition.
+        """
+        if self.engine.two_player:
+            if key in P1_KEY_DIRS:
+                self.engine.steer(P1_KEY_DIRS[key])
+            elif key in P2_KEY_DIRS:
+                self.engine.steer2(P2_KEY_DIRS[key])
+        elif (direction := KEY_DIRS.get(key)):
+            self.engine.steer(direction)
+
     def _draw(self):
         """Render the current state onto the screen."""
         theme = THEMES.get(self.settings["theme"], THEMES["Mocha"])
         engine = self.engine
         self.screen.fill(pygame.Color(theme["bg"]))
+        if self.settings["view_3d"]:
+            self._draw_board_3d(theme)
+        else:
+            self._draw_board_2d(theme)
+        if engine.two_player:
+            hud = (f"P1: {engine.score}   P2: {engine.score2}"
+                   f"   Best: {max(self.best, engine.score, engine.score2)}")
+        else:
+            hud = f"Score: {engine.score}   Best: {max(self.best, engine.score)}"
+        text = self.font.render(hud, True, pygame.Color(theme["text"]))
+        self.screen.blit(text, (8, 8))
+        if engine.dead:
+            if engine.two_player:
+                self._center(f"Game over. P1: {engine.score}"
+                             f"   P2: {engine.score2}. Enter: menu", theme)
+            else:
+                self._center(f"Game over. Score: {engine.score}. Enter: menu",
+                             theme)
+        elif engine.paused:
+            self._center("Paused", theme)
+
+    def _draw_board_2d(self, theme):
+        """Draw the flat board: obstacles, food, bonus and both snakes."""
+        engine = self.engine
         for x, y in engine.obstacles:
             pygame.draw.rect(self.screen, pygame.Color(theme["obstacle"]),
                              (x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2))
@@ -165,17 +213,60 @@ class Game:
             bx, by = engine.bonus
             pygame.draw.rect(self.screen, pygame.Color(theme["bonus"]),
                              (bx * CELL + 1, by * CELL + 1, CELL - 2, CELL - 2))
-        for i, (x, y) in enumerate(engine.snake):
-            color = pygame.Color(theme["head"] if i == 0 else theme["body"])
+        self._draw_snake(engine.snake, theme["head"], theme["body"])
+        if engine.two_player:
+            self._draw_snake(engine.snake2, theme["head2"], theme["body2"])
+
+    def _draw_snake(self, snake, head_color, body_color):
+        """Draw one snake, head in its own color and the rest in the body color."""
+        for i, (x, y) in enumerate(snake):
+            color = pygame.Color(head_color if i == 0 else body_color)
             pygame.draw.rect(self.screen, color,
                              (x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2))
-        hud = self.font.render(f"Score: {engine.score}   Best: {max(self.best, engine.score)}",
-                              True, pygame.Color(theme["text"]))
-        self.screen.blit(hud, (8, 8))
-        if engine.dead:
-            self._center(f"Game over. Score: {engine.score}. Enter: menu", theme)
-        elif engine.paused:
-            self._center("Paused", theme)
+
+    def _draw_board_3d(self, theme):
+        """Draw a tilted board with raised blocks for obstacles, food and snakes."""
+        engine = self.engine
+        cell = self.screen.get_width() / engine.cols
+        row_h = self.screen.get_height() / (engine.rows + 3)
+        left = (self.screen.get_width() - engine.cols * cell) / 2
+        top_y = (self.screen.get_height() - engine.rows * row_h) / 2
+        for y in range(engine.rows):
+            shade = 110 + (y % 2) * 10
+            pygame.draw.rect(self.screen, pygame.Color(theme["bg"]).darker(shade),
+                             (left, top_y + y * row_h, engine.cols * cell, row_h))
+        for x, y in engine.obstacles:
+            self._draw_block((left, top_y, cell, row_h), x, y,
+                             pygame.Color(theme["obstacle"]).lighter(120))
+        fx, fy = engine.food
+        self._draw_block((left, top_y, cell, row_h), fx, fy,
+                          pygame.Color(theme["food"]))
+        if engine.bonus is not None and (engine.bonus_ticks // 5) % 2 == 0:
+            bx, by = engine.bonus
+            self._draw_block((left, top_y, cell, row_h), bx, by,
+                            pygame.Color(theme["bonus"]))
+        self._draw_snake_3d((left, top_y, cell, row_h), engine.snake, theme,
+                            "head", "body")
+        if engine.two_player:
+            self._draw_snake_3d((left, top_y, cell, row_h), engine.snake2, theme,
+                                "head2", "body2")
+
+    def _draw_block(self, geom, x, y, color):
+        """Draw one raised cell: a bright top face and a darker front face."""
+        left, top_y, cell, row_h = geom
+        left_x = left + x * cell
+        top = top_y + y * row_h
+        depth = row_h * 0.5
+        pygame.draw.rect(self.screen, color.lighter(135),
+                         (left_x, top - depth, cell, row_h))
+        pygame.draw.rect(self.screen, color.darker(120),
+                         (left_x, top + row_h - depth, cell, depth))
+
+    def _draw_snake_3d(self, geom, snake, theme, head_key, body_key):
+        """Draw one snake on the 3D board, head in its own color."""
+        for i, (x, y) in enumerate(snake):
+            color = pygame.Color(theme[head_key if i == 0 else body_key])
+            self._draw_block(geom, x, y, color)
 
     def _center(self, text, theme):
         """Draw a centered message on the screen."""
@@ -202,8 +293,8 @@ class Game:
                     elif event.key == pygame.K_SPACE:
                         if not self.engine.dead:
                             self.engine.paused = not self.engine.paused
-                    elif (direction := KEY_DIRS.get(event.key)):
-                        self.engine.steer(direction)
+                    elif self.state == "playing":
+                        self._steer(event.key)
             if self.state == "playing":
                 frame_ms = self.clock.tick(60)
                 self.next_step_ms -= frame_ms

@@ -9,3 +9,6 @@ build/*.apk
 build/*.tar.gz
 build/*.zip
 build/README.html
+dist/
+build/
+*.spec

@@ -164,7 +164,7 @@ jobs:
           path: snake-web.tar.gz
 
   upload-release:
-    needs: [release, build-linux, build-windows, build-macos, build-web]
+    needs: [release, build-windows, build-macos, build-web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

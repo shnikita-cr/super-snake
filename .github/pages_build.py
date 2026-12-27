@@ -136,18 +136,18 @@ def render(markdown_text: str) -> str:
 
 
 def game_page() -> str:
-    """Build the game page from the pygbag template.
+    """Build the game page from the pygbag 0.9.3 template.
 
-    The template includes a broken BrowserFS URL that prevents the game
-    from starting.  Remove the script, fix the page background colors,
-    hide the xterm measuring div that causes horizontal scrolling, and
-    stop the pygbag runtime from stretching the canvas over the viewport.
+    Rewrite the template defaults that do not fit this site: the light
+    background, the xterm measuring div that forces horizontal scroll,
+    and the runtime canvas sizing.  Then fill the cookiecutter
+    placeholders the pygbag runtime reads.  The template references a
+    browserfs.min.js the CDN no longer serves; the pygbag runtime only
+    checks for it and logs a diagnostic, so the reference is left in
+    place and does not affect the game.
     """
     resp = urllib.request.urlopen("https://pygame-web.github.io/cdn/0.9.3/default.tmpl")
     text = resp.read().decode("utf-8")
-    text = text.replace(
-        '<script src="{{cookiecutter.cdn}}/browserfs.min.js"></script>\n', ""
-    )
     text = text.replace("background-color:powderblue;", "background-color:#1e1e2e;")
     text = text.replace(
         'platform.document.body.style.background = "#7f7f7f"',

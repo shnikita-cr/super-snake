@@ -1,4 +1,5 @@
 """Checks for the pygbag staging script and the web edition menu."""
+import asyncio
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -52,3 +53,26 @@ def test_menu_obstacles_roundtrip():
     menu.set_value("Obstacles", "On")
     assert game.settings["obstacles"] is True
     assert menu.value("Obstacles") == "On"
+
+
+async def _sleep_once(_delay):
+    """Stop the game loop after one frame."""
+    raise RuntimeError("frame completed")
+
+
+def test_web_tick_uses_engine_interval(monkeypatch):
+    game = MagicMock()
+    game.state = "playing"
+    game.next_step_ms = 0
+    game.engine.current_ms = 100
+    game.clock.tick.return_value = 50
+    monkeypatch.setattr(web.pygame, "event", MagicMock())
+    monkeypatch.setattr(web.pygame, "display", MagicMock())
+    monkeypatch.setattr(web.asyncio, "sleep", _sleep_once)
+
+    async def run_frame():
+        with pytest.raises(RuntimeError, match="frame completed"):
+            await web.Game.run(game)
+
+    asyncio.run(run_frame())
+    game.engine.tick.assert_called_once_with()

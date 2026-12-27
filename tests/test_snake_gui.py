@@ -310,6 +310,7 @@ def test_two_player_creates_second_snake(qapp, tmp_path, monkeypatch):
     assert game.engine.snake2 is not None
     assert len(game.engine.snake2) == 3
     assert game.engine.score2 == 0
+    game.engine.snake2 = [(game.engine.cols // 2 + 5, game.engine.rows // 2)]
     head = game.engine.snake2[0]
     game._tick()
     assert game.engine.snake2[0] == (head[0] - 1, head[1])

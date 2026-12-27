@@ -72,7 +72,7 @@ jobs:
 
   build-windows:
     needs: release
-    if: needs.release.outputs.released == 'true'
+    if: ${{ needs.release.outputs.released == 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -107,7 +107,7 @@ jobs:
 
   build-macos:
     needs: release
-    if: needs.release.outputs.released == 'true'
+    if: ${{ needs.release.outputs.released == 'true' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
@@ -140,7 +140,7 @@ jobs:
 
   build-web:
     needs: release
-    if: needs.release.outputs.released == 'true'
+    if: ${{ needs.release.outputs.released == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

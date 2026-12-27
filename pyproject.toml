@@ -30,4 +30,4 @@ local_scheme = "no-local-version"
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version"]
 tag_format = "v{version}"
-build_command = "uv sync --frozen --group build && uv run --frozen --group build pyinstaller --onefile --windowed --name snake --paths src --add-data src/snake:snake --hidden-import snake --hidden-import snake.snake_gui --hidden-import snake.engine_core --hidden-import snake.engine_data --hidden-import snake.engine_store --hidden-import snake.version --hidden-import PyQt6.sip run_snake.py"
+build_command = "uv sync --frozen --group build"

@@ -6,106 +6,145 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
-  version:
+  release:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.value }}
+    concurrency:
+      group: ${{ github.workflow }}-release-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - name: Compute next version
-        id: version
-        run: |
-          last=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          echo "Last tag: $last"
-          if [[ "$last" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            major=${BASH_REMATCH[1]}
-            minor=${BASH_REMATCH[2]}
-            patch=${BASH_REMATCH[3]}
-            next="v${major}.${minor}.$((patch+1))"
-          else
-            next="v0.0.1"
-          fi
-          echo "Next version: $next"
-          echo "value=${next#v}" >> "$GITHUB_OUTPUT"
-          echo "tag=$next" >> "$GITHUB_OUTPUT"
-
-  build-desktop:
-    needs: version
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: snake-linux
-          - os: windows-latest
-            artifact: snake-windows
-          - os: macos-latest
-            artifact: snake-macos
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
+          ref: ${{ github.ref_name }}
+      - name: Force release branch to workflow sha
+        run: git reset --hard ${{ github.sha }}
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
-          fetch-depth: 0
-          fetch-tags: true
-      - uses: astral-sh/setup-uv@v7
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Install Qt runtime libraries (Ubuntu)
-        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libglib2.0-0 libxkbcommon-x11-0 libdbus-1-3 \
             libfreetype6 libfontconfig1 libva2 libpulse0 libbrotli1
-      - name: Install dependencies
-        run: uv sync --frozen --group build
-      - name: Build desktop binary
+      - name: Semantic Release
+        id: release
+        uses: python-semantic-release/python-semantic-release@v10.7.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          git_committer_name: "github-actions"
+          git_committer_email: "actions@users.noreply.github.com"
+      - name: Build Linux binary
+        if: steps.release.outputs.released == 'true'
         shell: bash
         run: |
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            sep=";"
-          else
-            sep=":"
-          fi
+          uv sync --frozen --group build
           uv run --frozen --group build pyinstaller \
-            --onefile \
-            --windowed \
-            --name snake \
+            --onefile --windowed --name snake \
             --paths src \
-            --add-data "src/snake${sep}snake" \
-            --hidden-import "snake" \
-            --hidden-import "snake.snake_gui" \
-            --hidden-import "snake.engine_core" \
-            --hidden-import "snake.engine_data" \
-            --hidden-import "snake.engine_store" \
-            --hidden-import "snake.version" \
-            --hidden-import "PyQt6.sip" \
+            --add-data "src/snake:snake" \
+            --hidden-import snake \
+            --hidden-import snake.snake_gui \
+            --hidden-import snake.engine_core \
+            --hidden-import snake.engine_data \
+            --hidden-import snake.engine_store \
+            --hidden-import snake.version \
+            --hidden-import PyQt6.sip \
             run_snake.py
-      - name: Archive binary
+          mv dist/snake dist/snake-linux
+          tar -czf dist/snake-linux.tar.gz -C dist snake-linux
+      - name: Upload Linux binary
+        if: steps.release.outputs.released == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: snake-linux
+          path: dist/snake-linux.tar.gz
+
+  build-windows:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Build Windows binary
         shell: bash
         run: |
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cd dist && powershell Compress-Archive -Path snake.exe -DestinationPath ../${{ matrix.artifact }}.zip
-          else
-            cd dist && tar -czf ../${{ matrix.artifact }}.tar.gz snake
-          fi
+          uv sync --frozen --group build
+          uv run --frozen --group build pyinstaller \
+            --onefile --windowed --name snake \
+            --paths src \
+            --add-data "src/snake;snake" \
+            --hidden-import snake \
+            --hidden-import snake.snake_gui \
+            --hidden-import snake.engine_core \
+            --hidden-import snake.engine_data \
+            --hidden-import snake.engine_store \
+            --hidden-import snake.version \
+            --hidden-import PyQt6.sip \
+            run_snake.py
+      - name: Archive Windows binary
+        shell: bash
+        run: cd dist && powershell Compress-Archive -Path snake.exe -DestinationPath ../snake-windows.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}.*
+          name: snake-windows
+          path: snake-windows.zip
+
+  build-macos:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Build macOS binary
+        run: |
+          uv sync --frozen --group build
+          uv run --frozen --group build pyinstaller \
+            --onefile --windowed --name snake \
+            --paths src \
+            --add-data "src/snake:snake" \
+            --hidden-import snake \
+            --hidden-import snake.snake_gui \
+            --hidden-import snake.engine_core \
+            --hidden-import snake.engine_data \
+            --hidden-import snake.engine_store \
+            --hidden-import snake.version \
+            --hidden-import PyQt6.sip \
+            run_snake.py
+          mv dist/snake dist/snake-macos
+          tar -czf dist/snake-macos.tar.gz -C dist snake-macos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snake-macos
+          path: dist/snake-macos.tar.gz
 
   build-web:
-    needs: version
+    needs: release
+    if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          fetch-tags: true
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -123,14 +162,13 @@ jobs:
           name: snake-web
           path: snake-web.tar.gz
 
-  release:
-    needs: [version, build-desktop, build-web]
+  upload-release:
+    needs: [release, build-linux, build-windows, build-macos, build-web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          fetch-tags: true
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -138,14 +176,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ needs.version.outputs.version }}" \
+          gh release create "v${{ needs.release.outputs.version }}" \
             --target "${{ github.sha }}" \
             --generate-notes \
-            --title "Release v${{ needs.version.outputs.version }}"
+            --title "Release v${{ needs.release.outputs.version }}"
       - name: Upload artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "v${{ needs.version.outputs.version }}" \
+          gh release upload "v${{ needs.release.outputs.version }}" \
             artifacts/*/* \
             --clobber
+

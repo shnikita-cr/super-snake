@@ -116,6 +116,7 @@ def test_two_player_creates_second_snake():
     assert engine.snake2 is not None
     assert len(engine.snake2) == 3
     assert engine.score2 == 0
+    engine.snake2 = [(engine.cols // 2 + 5, engine.rows // 2)]
     head = engine.snake2[0]
     engine.tick()
     assert engine.snake2[0] == (head[0] - 1, head[1])

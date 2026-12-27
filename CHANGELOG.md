@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.0.2 (2026-12-27)
+
+### Bug Fixes
+
+- Expose release job outputs for dependent jobs
+  ([`c581a94`](https://github.com/shnikita-cr/super-snake/commit/c581a94ffb48b3a72ecec873c4c0525125e032e4))
+
+
 ## v1.0.1 (2026-12-27)
 
 ### Bug Fixes

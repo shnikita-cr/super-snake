@@ -50,7 +50,7 @@ def _save_leaderboard(entries):
 
 
 class Menu:
-    """Start menu state: pick difficulty, field, obstacles and theme."""
+    """Start menu state: pick difficulty, field, obstacles, players and theme."""
 
     def __init__(self, game):
         self.game = game
@@ -59,6 +59,8 @@ class Menu:
     def value(self, name):
         if name == "Obstacles":
             return "On" if self.game.settings["obstacles"] else "Off"
+        if name == "Players":
+            return "Two" if self.game.settings.get("two_player") else "One"
         if name == "View":
             return "3D" if self.game.settings["view_3d"] else "2D"
         return self.game.settings[name.lower()]
@@ -66,6 +68,8 @@ class Menu:
     def set_value(self, name, value):
         if name == "Obstacles":
             self.game.settings["obstacles"] = value == "On"
+        elif name == "Players":
+            self.game.settings["two_player"] = value == "Two"
         elif name == "View":
             self.game.settings["view_3d"] = value == "3D"
         else:
@@ -114,7 +118,8 @@ class Game:
         self.screen = pygame.display.set_mode((30 * CELL, 20 * CELL))
         pygame.display.set_caption("Super Snake")
         self.settings = {"difficulty": "Normal", "field": "Medium",
-                        "obstacles": False, "theme": "Mocha"}
+                        "obstacles": False, "theme": "Mocha",
+                        "view_3d": False, "two_player": False}
         self.menu = Menu(self)
         self.state = "menu"
         self.clock = pygame.time.Clock()

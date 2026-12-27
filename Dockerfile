@@ -7,6 +7,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libegl1 libgl1 libglib2.0-0 libxkbcommon-x11-0 libdbus-1-3 \
         libfreetype6 libfontconfig1 libva2 libpulse0 libbrotli1 \
+        binutils \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv

@@ -52,6 +52,7 @@ jobs:
         shell: bash
         run: |
           uv sync --frozen --group build
+          uv run --frozen python .github/generate_version.py
           uv run --frozen --group build pyinstaller \
             --onefile --windowed --name snake \
             --paths src \
@@ -63,6 +64,16 @@ jobs:
             --hidden-import snake.engine_store \
             --hidden-import snake.version \
             --hidden-import PyQt6.sip \
+            --exclude-module setuptools \
+            --exclude-module setuptools_scm \
+            --exclude-module vcs_versioning \
+            --exclude-module packaging \
+            --exclude-module pkg_resources \
+            --exclude-module wheel \
+            --exclude-module pytest \
+            --exclude-module _pytest \
+            --exclude-module pygments \
+            --exclude-module ruff \
             run_snake.py
           mv dist/snake dist/snake-linux
           tar -czf dist/snake-linux.tar.gz -C dist snake-linux
@@ -88,6 +99,7 @@ jobs:
         shell: bash
         run: |
           uv sync --frozen --group build
+          uv run --frozen python .github/generate_version.py
           uv run --frozen --group build pyinstaller \
             --onefile --windowed --name snake \
             --paths src \
@@ -99,6 +111,16 @@ jobs:
             --hidden-import snake.engine_store \
             --hidden-import snake.version \
             --hidden-import PyQt6.sip \
+            --exclude-module setuptools \
+            --exclude-module setuptools_scm \
+            --exclude-module vcs_versioning \
+            --exclude-module packaging \
+            --exclude-module pkg_resources \
+            --exclude-module wheel \
+            --exclude-module pytest \
+            --exclude-module _pytest \
+            --exclude-module pygments \
+            --exclude-module ruff \
             run_snake.py
       - name: Archive Windows binary
         shell: bash
@@ -122,6 +144,7 @@ jobs:
       - name: Build macOS binary
         run: |
           uv sync --frozen --group build
+          uv run --frozen python .github/generate_version.py
           uv run --frozen --group build pyinstaller \
             --onefile --windowed --name snake \
             --paths src \
@@ -133,6 +156,16 @@ jobs:
             --hidden-import snake.engine_store \
             --hidden-import snake.version \
             --hidden-import PyQt6.sip \
+            --exclude-module setuptools \
+            --exclude-module setuptools_scm \
+            --exclude-module vcs_versioning \
+            --exclude-module packaging \
+            --exclude-module pkg_resources \
+            --exclude-module wheel \
+            --exclude-module pytest \
+            --exclude-module _pytest \
+            --exclude-module pygments \
+            --exclude-module ruff \
             run_snake.py
           mv dist/snake dist/snake-macos
           tar -czf dist/snake-macos.tar.gz -C dist snake-macos

@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.0.1 (2026-12-27)
+
+### Bug Fixes
+
+- Restore steps keyword in build jobs
+  ([`a1f5a40`](https://github.com/shnikita-cr/super-snake/commit/a1f5a40b8db5a0aba49c2d6b8a94cd1f1649929e))
+
+
 ## v1.0.0 (2026-12-27)
 
 ### Bug Fixes

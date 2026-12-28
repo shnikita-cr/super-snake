@@ -9,6 +9,7 @@ dependencies = ["pyqt6>=6.12", "setuptools-scm>=9"]
 [dependency-groups]
 dev = ["pytest", "ruff"]
 web = [
+    "black>=26.0",
     "pygame-ce>=2.5.9",
     "pygbag>=0.9.3",
 ]

@@ -73,6 +73,28 @@ def _save_leaderboard(entries):
         pass
 
 
+def _close_browser():
+    """Close the current browser tab, or stop the page loop if closing fails."""
+    try:
+        import __EMSCRIPTEN__ as platform
+    except ImportError:
+        try:
+            import aio
+        except ImportError:
+            return
+        aio.exit = True
+        return
+    try:
+        platform.window.close()
+    except (AttributeError, TypeError):
+        try:
+            import aio
+        except ImportError:
+            pass
+        else:
+            aio.exit = True
+
+
 class Menu:
     """Start menu state: pick difficulty, field, obstacles, players and theme."""
 
@@ -304,6 +326,9 @@ class Game:
         while True:
             for event in pygame.event.get():
                 if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_q:
+                        _close_browser()
+                        return
                     if self.state == "menu":
                         self.menu.handle(event)
                     elif self.state == "over":

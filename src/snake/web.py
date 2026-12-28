@@ -40,6 +40,12 @@ P2_KEY_DIRS = {
 }
 
 
+def _shade(color, amount):
+    """Blend a pygame color toward black or white."""
+    target = pygame.Color(0, 0, 0) if amount <= 0 else pygame.Color(255, 255, 255)
+    return color.lerp(target, min(abs(amount), 255) / 255)
+
+
 def _tone(freq_hz, duration_ms, volume=0.3):
     """Create a playable square-wave tone without an external audio asset."""
     sample_rate = 44100
@@ -258,11 +264,11 @@ class Game:
         top_y = (self.screen.get_height() - engine.rows * row_h) / 2
         for y in range(engine.rows):
             shade = 110 + (y % 2) * 10
-            pygame.draw.rect(self.screen, pygame.Color(theme["bg"]).darker(shade),
+            pygame.draw.rect(self.screen, _shade(pygame.Color(theme["bg"]), -shade),
                              (left, top_y + y * row_h, engine.cols * cell, row_h))
         for x, y in engine.obstacles:
             self._draw_block((left, top_y, cell, row_h), x, y,
-                             pygame.Color(theme["obstacle"]).lighter(120))
+                             _shade(pygame.Color(theme["obstacle"]), 120))
         fx, fy = engine.food
         self._draw_block((left, top_y, cell, row_h), fx, fy,
                           pygame.Color(theme["food"]))
@@ -282,9 +288,9 @@ class Game:
         left_x = left + x * cell
         top = top_y + y * row_h
         depth = row_h * 0.5
-        pygame.draw.rect(self.screen, color.lighter(135),
+        pygame.draw.rect(self.screen, _shade(color, 135),
                          (left_x, top - depth, cell, row_h))
-        pygame.draw.rect(self.screen, color.darker(120),
+        pygame.draw.rect(self.screen, _shade(color, -120),
                          (left_x, top + row_h - depth, cell, depth))
 
     def _draw_snake_3d(self, geom, snake, theme, head_key, body_key):

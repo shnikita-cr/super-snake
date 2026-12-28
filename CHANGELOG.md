@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v1.1.3 (2026-12-28)
+
+### Bug Fixes
+
+- Preserve browser 3D shade boundaries ([#27](https://github.com/shnikita-cr/super-snake/pull/27),
+  [`5724c55`](https://github.com/shnikita-cr/super-snake/commit/5724c55c20dabb46e4f748863462ca7427173548))
+
+- Render browser 3D colors ([#27](https://github.com/shnikita-cr/super-snake/pull/27),
+  [`5724c55`](https://github.com/shnikita-cr/super-snake/commit/5724c55c20dabb46e4f748863462ca7427173548))
+
+
 ## v1.1.2 (2026-12-28)
 
 ### Bug Fixes

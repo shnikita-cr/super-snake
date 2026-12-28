@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v1.1.2 (2026-12-28)
+
+### Bug Fixes
+
+- Return to menu on q ([#26](https://github.com/shnikita-cr/super-snake/pull/26),
+  [`92c491c`](https://github.com/shnikita-cr/super-snake/commit/92c491cbf73390c0afd13cff4424d4b0d6c376f4))
+
+- Use current setup-python runtime ([#23](https://github.com/shnikita-cr/super-snake/pull/23),
+  [`9577e33`](https://github.com/shnikita-cr/super-snake/commit/9577e33a0e244f2e8512ae121488b15c5b2f87fa))
+
+
 ## v1.1.1 (2026-12-28)
 
 ### Bug Fixes

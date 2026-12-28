@@ -66,7 +66,7 @@ def test_q_key_returns_to_menu_without_closing_browser(monkeypatch):
     game.engine.dead = False
     game.next_step_ms = 100
     game.clock.tick.return_value = 0
-    game.settings = {"muted": False}
+    game.settings = {"muted": False, "theme": "Dark"}
     events = [MagicMock(type=web.pygame.KEYDOWN, key=web.pygame.K_q)]
     monkeypatch.setattr(web.pygame, "event", MagicMock(get=lambda: events))
     monkeypatch.setattr(web.pygame, "display", MagicMock())
@@ -88,7 +88,7 @@ def test_q_key_returns_to_menu_from_any_state(monkeypatch, state):
     game.engine.dead = state == "over"
     game.next_step_ms = 100
     game.clock.tick.return_value = 0
-    game.settings = {"muted": False}
+    game.settings = {"muted": False, "theme": "Dark"}
     events = [MagicMock(type=web.pygame.KEYDOWN, key=web.pygame.K_q)]
     monkeypatch.setattr(web.pygame, "event", MagicMock(get=lambda: events))
     monkeypatch.setattr(web.pygame, "display", MagicMock())

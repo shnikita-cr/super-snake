@@ -26,6 +26,7 @@ Environment, checks, and Git
 - Mandatory checks before finishing a task:
   1. Check code with the linter (ruff check <changed files>).
   2. Check changed files for forbidden words and symbols (grep).
+  3. Check GitHub Actions logs and annotations for errors and warnings, including deprecated action runtimes. Report every warning with its workflow, job, and step. Do not report a task as complete while any warning remains.
 - Git rules:
   - Local operations (fetch, pull, commit) are allowed during work, but warn before operations that change the repository state.
   - Commit format: Conventional Commits (type: short description), atomic by meaning. Types: `feat` (minor version), `fix` (patch version), `feat!:` or `BREAKING CHANGE:` (major version).

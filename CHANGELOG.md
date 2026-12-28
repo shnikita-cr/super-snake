@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.1.0 (2026-12-28)
+
+### Features
+
+- Add browser-safe q exit ([#22](https://github.com/shnikita-cr/super-snake/pull/22),
+  [`70d0fea`](https://github.com/shnikita-cr/super-snake/commit/70d0fea7cdba39d1915ac29190486c15e13c26dd))
+
+
 ## v1.0.4 (2026-12-27)
 
 ### Bug Fixes

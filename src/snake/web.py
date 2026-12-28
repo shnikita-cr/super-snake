@@ -41,9 +41,14 @@ P2_KEY_DIRS = {
 
 
 def _shade(color, amount):
-    """Blend a pygame color toward black or white."""
-    target = pygame.Color(0, 0, 0) if amount <= 0 else pygame.Color(255, 255, 255)
-    return color.lerp(target, min(abs(amount), 255) / 255)
+    """Apply a legacy pygame shade adjustment without Color.darker or lighter."""
+    if amount > 127:
+        blend = min((amount - 127) / 127, 1)
+        color = color.lerp(pygame.Color(255, 255, 255), blend)
+    elif amount < -127:
+        blend = min((-amount - 127) / 128, 1)
+        color = color.lerp(pygame.Color(0, 0, 0), blend)
+    return color
 
 
 def _tone(freq_hz, duration_ms, volume=0.3):
@@ -263,8 +268,7 @@ class Game:
         left = (self.screen.get_width() - engine.cols * cell) / 2
         top_y = (self.screen.get_height() - engine.rows * row_h) / 2
         for y in range(engine.rows):
-            shade = 110 + (y % 2) * 10
-            pygame.draw.rect(self.screen, _shade(pygame.Color(theme["bg"]), -shade),
+            pygame.draw.rect(self.screen, _shade(pygame.Color(theme["bg"]), -120),
                              (left, top_y + y * row_h, engine.cols * cell, row_h))
         for x, y in engine.obstacles:
             self._draw_block((left, top_y, cell, row_h), x, y,

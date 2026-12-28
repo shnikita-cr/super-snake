@@ -190,6 +190,18 @@ def test_steer_two_player_separates_players():
     game.engine.steer.assert_called_once_with((0, -1))
 
 
+def test_shade_matches_legacy_boundaries():
+    base = web.pygame.Color("#808080")
+
+    assert web._shade(base, 0) == base
+    assert web._shade(base, -127) == base
+    assert web._shade(base, -128) == web.pygame.Color(127, 127, 127)
+    assert web._shade(base, -255) == web.pygame.Color(0, 0, 0)
+    assert web._shade(base, 128) == web.pygame.Color(129, 129, 129)
+    assert web._shade(base, 254) == web.pygame.Color(255, 255, 255)
+    assert web._shade(base, 255) == web.pygame.Color(255, 255, 255)
+
+
 def test_draw_3d_uses_block_helpers(monkeypatch):
     game = MagicMock()
     game.settings = {"view_3d": True, "theme": "Mocha"}

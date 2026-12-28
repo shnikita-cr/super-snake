@@ -60,7 +60,7 @@ async def _sleep_once(_delay):
     raise RuntimeError("frame completed")
 
 
-def test_q_key_closes_browser_without_terminating_loop(monkeypatch):
+def test_q_key_returns_to_menu_without_closing_browser(monkeypatch):
     game = MagicMock()
     game.state = "playing"
     game.engine.dead = False
@@ -70,42 +70,37 @@ def test_q_key_closes_browser_without_terminating_loop(monkeypatch):
     events = [MagicMock(type=web.pygame.KEYDOWN, key=web.pygame.K_q)]
     monkeypatch.setattr(web.pygame, "event", MagicMock(get=lambda: events))
     monkeypatch.setattr(web.pygame, "display", MagicMock())
-    close = MagicMock()
-    monkeypatch.setattr(web, "_close_browser", close)
+    monkeypatch.setattr(web.asyncio, "sleep", _sleep_once)
 
     async def run_frame():
-        await web.Game.run(game)
+        with pytest.raises(RuntimeError, match="frame completed"):
+            await web.Game.run(game)
 
     asyncio.run(run_frame())
-    close.assert_called_once_with()
+    assert game.state == "menu"
     game.quit.assert_not_called()
 
 
-def test_close_browser_uses_emscripten_window(monkeypatch):
-    window = MagicMock()
-    platform = MagicMock(window=window)
-    monkeypatch.setitem(sys.modules, "__EMSCRIPTEN__", platform)
-    web._close_browser()
-    window.close.assert_called_once_with()
+@pytest.mark.parametrize("state", ["menu", "playing", "over"])
+def test_q_key_returns_to_menu_from_any_state(monkeypatch, state):
+    game = MagicMock()
+    game.state = state
+    game.engine.dead = state == "over"
+    game.next_step_ms = 100
+    game.clock.tick.return_value = 0
+    game.settings = {"muted": False}
+    events = [MagicMock(type=web.pygame.KEYDOWN, key=web.pygame.K_q)]
+    monkeypatch.setattr(web.pygame, "event", MagicMock(get=lambda: events))
+    monkeypatch.setattr(web.pygame, "display", MagicMock())
+    monkeypatch.setattr(web.asyncio, "sleep", _sleep_once)
 
+    async def run_frame():
+        with pytest.raises(RuntimeError, match="frame completed"):
+            await web.Game.run(game)
 
-def test_close_browser_falls_back_to_aio_exit(monkeypatch):
-    window = MagicMock()
-    window.close.side_effect = TypeError
-    platform = MagicMock(window=window)
-    aio = MagicMock()
-    monkeypatch.setitem(sys.modules, "__EMSCRIPTEN__", platform)
-    monkeypatch.setitem(sys.modules, "aio", aio)
-    web._close_browser()
-    assert aio.exit is True
-
-
-def test_close_browser_stops_loop_without_browser(monkeypatch):
-    aio = MagicMock()
-    monkeypatch.setitem(sys.modules, "__EMSCRIPTEN__", None)
-    monkeypatch.setitem(sys.modules, "aio", aio)
-    web._close_browser()
-    assert aio.exit is True
+    asyncio.run(run_frame())
+    assert game.state == "menu"
+    game.quit.assert_not_called()
 
 
 def test_m_key_toggles_muted_and_preserves_browser_loop(monkeypatch):

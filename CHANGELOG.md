@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v1.1.1 (2026-12-28)
+
+### Bug Fixes
+
+- Update setup-uv cache action ([#25](https://github.com/shnikita-cr/super-snake/pull/25),
+  [`f7011c7`](https://github.com/shnikita-cr/super-snake/commit/f7011c7af6b3c0d268fa6a11246168d3fb47775b))
+
+### Documentation
+
+- Require GitHub Actions warning checks ([#24](https://github.com/shnikita-cr/super-snake/pull/24),
+  [`4b4a576`](https://github.com/shnikita-cr/super-snake/commit/4b4a57623f27c1839cacc2d9d0a0228e0ed89dc2))
+
+
 ## v1.1.0 (2026-12-28)
 
 ### Features

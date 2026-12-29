@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v1.2.0 (2026-12-29)
+
+### Bug Fixes
+
+- Preserve browser 3D shade boundaries
+  ([`5e2a3bb`](https://github.com/shnikita-cr/super-snake/commit/5e2a3bb8144c1df0a5e6d6422b412c8e35e2ff98))
+
+- Render browser 3D colors
+  ([`68ea572`](https://github.com/shnikita-cr/super-snake/commit/68ea572f11a1b5b22e63e78dbec876a1f86a665a))
+
+### Chores
+
+- Add black lib
+  ([`3f66cc7`](https://github.com/shnikita-cr/super-snake/commit/3f66cc77c1c5c80bac5569178765ad4a6721b65f))
+
+### Features
+
+- Add Playwright E2E tests for web edition
+  ([`735fdfa`](https://github.com/shnikita-cr/super-snake/commit/735fdfa65417b36966ac7ea8cf54031ec66277d1))
+
+
 ## v1.1.3 (2026-12-28)
 
 ### Bug Fixes
